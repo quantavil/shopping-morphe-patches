@@ -1,0 +1,35 @@
+## 1.0.0 (2026-12-03)
+
+### ⚠ BREAKING CHANGES
+
+* drop Amazon Shopping (global) and legacy template files
+
+### chore
+
+* drop Amazon Shopping (global) and legacy template files ([c52a27f](https://github.com/quantavil/shopping-morphe-patches/commit/c52a27fdfff6178fd7e67dedba144ba6a1a2ec99))
+
+### 🐛 Bug Fixes
+
+* confirm Myntra and Meesho against real responses; support Meesho 29.6 ([b6e9bec](https://github.com/quantavil/shopping-morphe-patches/commit/b6e9bec8aa31fb0e34dc7614e03a638cd955b421))
+* **flipkart:** correct smali field references in converter hook (-> not .) ([4686651](https://github.com/quantavil/shopping-morphe-patches/commit/4686651889adde80914acab9697e4309de463bc5))
+* **flipkart:** hook every NetworkCaller callback and the mapi raw-response converter ([f62db21](https://github.com/quantavil/shopping-morphe-patches/commit/f62db214c8a618d9ebc663e47a3b1b170a056970))
+* **flipkart:** order-preserving JSON surgery for sort by ratings ([c79679c](https://github.com/quantavil/shopping-morphe-patches/commit/c79679cab9e5e1f1b57ec6dddfcfb9cac9b0297a))
+* **flipkart:** target network.b callback instead of network.a ([9e8ef07](https://github.com/quantavil/shopping-morphe-patches/commit/9e8ef0776d26fd4e1ca39a8e0951d6d2f9d4a5e3))
+* overlay sizing, Flipkart price, and Amazon panel layering found on-device ([1818647](https://github.com/quantavil/shopping-morphe-patches/commit/1818647217f9b810304c3dba1fec682b0952cd10))
+* remove generate_patches_readme.py from prepareCmd ([dfaf1a0](https://github.com/quantavil/shopping-morphe-patches/commit/dfaf1a05092a80ff872239e4799ed3a172b9c0b1))
+
+### ✨ New Features
+
+* add Myntra and Meesho, fix Amazon and Flipkart 9.15 sorting ([b7821e3](https://github.com/quantavil/shopping-morphe-patches/commit/b7821e301e98b83f8e302edf54f6229aa06eed4c))
+* add sort by number of ratings patches for Amazon and Flipkart ([ebc49c5](https://github.com/quantavil/shopping-morphe-patches/commit/ebc49c5138b7a03f039c2a60cfec4d71486190c4))
+* **amazon:** add Most rated / Top rated to Amazon's own Sort by list ([c674cc1](https://github.com/quantavil/shopping-morphe-patches/commit/c674cc15cfb3434e7eddc610fe5e1da77614273c))
+* **amazon:** support Amazon India 32.18.0.300 ([13a4c8a](https://github.com/quantavil/shopping-morphe-patches/commit/13a4c8a58a4622e385e51083b6843c03f58acf7d))
+* **flipkart:** add Most rated / Top rated to Flipkart's Sort tab; fix renamed copy crash ([0b39ff4](https://github.com/quantavil/shopping-morphe-patches/commit/0b39ff4911ad93b86fa0a28a514cf4f10994d8dd))
+* **flipkart:** intercept every mapi page and remove ads ([719b983](https://github.com/quantavil/shopping-morphe-patches/commit/719b98324b64da675e337171c2948f93ecdf66db))
+* **flipkart:** native hook for sort by ratings count ([c4008d7](https://github.com/quantavil/shopping-morphe-patches/commit/c4008d783597331f0ddbe22c91cc2602ef20cadb))
+* **flipkart:** sort ATLAS feed rows and remove all ad items ([cac6ffe](https://github.com/quantavil/shopping-morphe-patches/commit/cac6ffe16d02f8c89ed127348089f975a2814d78))
+* floating Sort/Hide-ads buttons for Flipkart, Myntra, Meesho ([de670a1](https://github.com/quantavil/shopping-morphe-patches/commit/de670a17a9fae227bb4fa506d7669f4b6a7e3dac))
+* install alongside the original app ([5901471](https://github.com/quantavil/shopping-morphe-patches/commit/5901471a6aecab99b309d9e36af678aaf419daba))
+* **meesho,myntra:** add Most rated / Top rated to the apps' own Sort sheets ([31ed06b](https://github.com/quantavil/shopping-morphe-patches/commit/31ed06b531fe3010f343d9558b169b0e6f578706))
+* Morphe button, ranked bottom sheet and Morphe side-by-side copies (1.0.0) ([3e49b95](https://github.com/quantavil/shopping-morphe-patches/commit/3e49b95cd6804e1e03416644cca9103167c57e98))
+* sort by top rated, 4★+ filter and a cross-page Ranked list ([86d030a](https://github.com/quantavil/shopping-morphe-patches/commit/86d030a23c3fe858e4f998f7d6dea1cb0632797f))
