@@ -1,9 +1,14 @@
 package app.template.patches.shared
 
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.classDefForEach
+import app.morphe.patcher.patch.decode
+import app.morphe.patcher.patch.document
+import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.packageMetadata
+import app.morphe.patcher.patch.resourceFile
 import app.morphe.patcher.patch.Option
-import app.morphe.patcher.patch.bytecodePatch
-import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.patch.stringOption
 import app.template.patches.shared.Constants.AMAZON_IN_COMPATIBILITY
 import app.template.patches.shared.Constants.FLIPKART_COMPATIBILITY
@@ -63,7 +68,7 @@ private fun isLauncherEntry(component: Element): Boolean {
  * launcher label. Runs before the bytecode step below, which fixes up code that
  * hard-codes the old authorities.
  */
-private val renameManifestPatch = resourcePatch {
+private val renameManifestPatch = patch {
     execute {
         val original = packageMetadata.packageName
         val newPackage = "$original.${suffixOption.value!!}"
@@ -148,7 +153,9 @@ private val renameManifestPatch = resourcePatch {
             Regex("""(<(?:fragment|androidx\.fragment\.app\.FragmentContainerView)\b[^>]*?\bandroid:name\s*=\s*")\.(?=[A-Za-z])"""),
             Regex("""(<view\b[^>]*?\bclass\s*=\s*")\.(?=[A-Za-z])"""),
         )
-        get("res").listFiles { dir -> dir.isDirectory && (dir.name.startsWith("layout") || dir.name.startsWith("navigation")) }
+        // A directory only holds decoded files, so decode the ones we look through first.
+        decode("res/layout*", "res/navigation*")
+        resourceFile("res").listFiles { dir -> dir.isDirectory && (dir.name.startsWith("layout") || dir.name.startsWith("navigation")) }
             ?.forEach { dir ->
                 dir.listFiles { file -> file.extension == "xml" }?.forEach { file ->
                     val text = file.readText()
@@ -160,7 +167,8 @@ private val renameManifestPatch = resourcePatch {
 
         // Downloadable-font resources (res/font/*.xml) name the provider authority and its
         // package directly; point them at the renamed provider.
-        val fontDir = get("res/font")
+        decode("res/font")
+        val fontDir = resourceFile("res/font")
         if (fontDir.isDirectory) {
             fontDir.listFiles { file -> file.extension == "xml" }?.forEach { file ->
                 document("res/font/${file.name}").use { doc ->
@@ -224,7 +232,7 @@ private fun mapAuthorityString(value: String): String? {
  * otherwise talk to the original app's providers, so those constants are rewritten.
  */
 @Suppress("unused")
-val installAlongsidePatch = bytecodePatch(
+val installAlongsidePatch = patch(
     name = "Install alongside original",
     description = "Installs the patched app under its own package name and app name, " +
         "so the original app stays installed. Push notifications and some " +

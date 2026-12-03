@@ -1,13 +1,13 @@
 package app.template.patches.flipkart.sortbyratingscount
 
+import app.morphe.patcher.patch.patch
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.bytecodePatch
 import app.template.patches.shared.Constants.FLIPKART_COMPATIBILITY
 import app.template.patches.shared.HELPER
 
 
 @Suppress("unused")
-val flipkartSortByRatingsCountPatch = bytecodePatch(
+val flipkartSortByRatingsCountPatch = patch(
     name = "Sort by number of ratings",
     description = "Adds Sort (off / most rated / top rated), 4★+, Hide ads and a 'Ranked' list " +
         "to Flipkart listings. The ranked list orders every page the app has loaded.",

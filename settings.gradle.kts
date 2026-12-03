@@ -1,4 +1,4 @@
-rootProject.name = "morphe-patches"
+rootProject.name = "shopping-morphe-patches"
 
 pluginManagement {
     repositories {
@@ -17,5 +17,11 @@ pluginManagement {
 }
 
 plugins {
-    id("app.morphe.patches") version "1.3.3"
+    id("app.morphe.patches") version "2.1.2"
+}
+
+configure<app.morphe.patches.gradle.SettingsExtension> {
+    extensions {
+        proguardFiles(rootProject.projectDir.resolve("extensions/proguard-rules.pro").toString())
+    }
 }

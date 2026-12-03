@@ -1,7 +1,7 @@
 package app.template.patches.myntra.sortbyratingscount
 
+import app.morphe.patcher.patch.patch
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.bytecodePatch
 import app.template.patches.shared.Constants.MYNTRA_COMPATIBILITY
 import app.template.patches.shared.HELPER
 import app.template.patches.shared.filterByteArrayResults
@@ -10,7 +10,7 @@ import app.template.patches.shared.filterStringResults
 private const val PROCESS = "processMyntraResponse"
 
 @Suppress("unused")
-val myntraSortByRatingsCountPatch = bytecodePatch(
+val myntraSortByRatingsCountPatch = patch(
     name = "Sort by number of ratings",
     description = "Adds Sort (off / most rated / top rated), 4★+, Hide ads and a 'Ranked' list " +
         "to Myntra search and listing pages. The ranked list orders every page the app has loaded.",
