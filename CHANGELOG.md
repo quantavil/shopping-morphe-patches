@@ -1,3 +1,9 @@
+## [1.0.2](https://github.com/quantavil/shopping-morphe-patches/compare/v1.0.1...v1.0.2) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* build with Morphe patcher 2.8.2 and patches plugin 2.1.2 ([1cb38a6](https://github.com/quantavil/shopping-morphe-patches/commit/1cb38a6566c43382dd166377ceb53bdb6ebca530))
+
 ## [1.0.1](https://github.com/quantavil/shopping-morphe-patches/compare/v1.0.0...v1.0.1) (2026-12-03)
 
 ### 🐛 Bug Fixes

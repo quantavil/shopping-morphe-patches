@@ -1,14 +1,12 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "patches": [
     {
       "name": "Install alongside original",
       "description": "Installs the patched app under its own package name and app name, so the original app stays installed. Push notifications and some sign-in options may not work in the separate copy. Disable it to replace the original app instead.",
       "default": true,
-      "dependencies": [
-        "ResourcePatch"
-      ],
+      "category": null,
       "compatiblePackages": [
         {
           "packageName": "in.amazon.mShop.android.shopping",
@@ -17,6 +15,7 @@
           "apkFileType": "XAPK",
           "appIconColor": "#FF9900",
           "signatures": null,
+          "formFactor": "MOBILE",
           "targets": [
             {
               "version": "32.20.2.300",
@@ -39,6 +38,7 @@
           "apkFileType": "XAPK",
           "appIconColor": "#2874F0",
           "signatures": null,
+          "formFactor": "MOBILE",
           "targets": [
             {
               "version": "9.16",
@@ -61,6 +61,7 @@
           "apkFileType": "XAPK",
           "appIconColor": "#FF3F6C",
           "signatures": null,
+          "formFactor": "MOBILE",
           "targets": [
             {
               "version": "4.2611.16",
@@ -83,6 +84,7 @@
           "apkFileType": "XAPK",
           "appIconColor": "#9F2089",
           "signatures": null,
+          "formFactor": "MOBILE",
           "targets": [
             {
               "version": "30.2",
@@ -105,7 +107,7 @@
           "title": "Package name suffix",
           "description": "Appended to the original package name, e.g. com.meesho.supply.morphe. Every copy installed on a device needs a different suffix.",
           "required": true,
-          "type": "kotlin.String",
+          "type": "java.lang.String (Kotlin reflection is not available)",
           "default": "morphe",
           "values": null
         },
@@ -114,7 +116,7 @@
           "title": "App name",
           "description": "Name shown under the launcher icon. \"Default\" adds \" Morphe\" to the original name.",
           "required": true,
-          "type": "kotlin.String",
+          "type": "java.lang.String (Kotlin reflection is not available)",
           "default": "Default",
           "values": null
         }
@@ -124,7 +126,7 @@
       "name": "Sort by number of ratings",
       "description": "Adds Sort (off / most rated / top rated), 4★+, Hide ads and a 'Ranked' list to Amazon search pages. The ranked list covers every page loaded and can fetch more pages.",
       "default": false,
-      "dependencies": [],
+      "category": null,
       "compatiblePackages": [
         {
           "packageName": "in.amazon.mShop.android.shopping",
@@ -133,6 +135,7 @@
           "apkFileType": "XAPK",
           "appIconColor": "#FF9900",
           "signatures": null,
+          "formFactor": "MOBILE",
           "targets": [
             {
               "version": "32.20.2.300",
@@ -155,7 +158,7 @@
       "name": "Sort by number of ratings",
       "description": "Adds Sort (off / most rated / top rated), 4★+, Hide ads and a 'Ranked' list to Flipkart listings. The ranked list orders every page the app has loaded.",
       "default": false,
-      "dependencies": [],
+      "category": null,
       "compatiblePackages": [
         {
           "packageName": "com.flipkart.android",
@@ -164,6 +167,7 @@
           "apkFileType": "XAPK",
           "appIconColor": "#2874F0",
           "signatures": null,
+          "formFactor": "MOBILE",
           "targets": [
             {
               "version": "9.16",
@@ -186,7 +190,7 @@
       "name": "Sort by number of ratings",
       "description": "Adds Sort (off / most rated / top rated), 4★+, Hide ads and a 'Ranked' list to Meesho catalog, search and collection feeds. The ranked list orders every page the app has loaded.",
       "default": false,
-      "dependencies": [],
+      "category": null,
       "compatiblePackages": [
         {
           "packageName": "com.meesho.supply",
@@ -195,6 +199,7 @@
           "apkFileType": "XAPK",
           "appIconColor": "#9F2089",
           "signatures": null,
+          "formFactor": "MOBILE",
           "targets": [
             {
               "version": "30.2",
@@ -217,7 +222,7 @@
       "name": "Sort by number of ratings",
       "description": "Adds Sort (off / most rated / top rated), 4★+, Hide ads and a 'Ranked' list to Myntra search and listing pages. The ranked list orders every page the app has loaded.",
       "default": false,
-      "dependencies": [],
+      "category": null,
       "compatiblePackages": [
         {
           "packageName": "com.myntra.android",
@@ -226,6 +231,7 @@
           "apkFileType": "XAPK",
           "appIconColor": "#FF3F6C",
           "signatures": null,
+          "formFactor": "MOBILE",
           "targets": [
             {
               "version": "4.2611.16",
