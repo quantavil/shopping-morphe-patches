@@ -810,14 +810,63 @@ final class AmazonSortScript {
     zone.addEventListener('pointercancel', end);
   }
 
+  function parsePicks(raw, list) {
+    var out = [], lines = String(raw || '').split(/\\r?\\n/);
+    for (var i = lines.length - 1; i >= 0; i--) {
+      var ln = lines[i].trim();
+      if (ln.toLowerCase().indexOf('picks:') === 0) {
+        ln.slice(6).split(/[,\\s#]+/).forEach(function (tok) {
+          var idx = parseInt(tok, 10) - 1;
+          if (idx >= 0 && idx < list.length && out.indexOf(idx) < 0 && out.length < 4) out.push(idx);
+        });
+        break;
+      }
+    }
+    return out;
+  }
+
+  function stripPicks(raw) {
+    return String(raw || '').split(/\\r?\\n/).filter(function (ln) {
+      return ln.trim().toLowerCase().indexOf('picks:') !== 0;
+    }).join('\\n').trim();
+  }
+
+  function chatPickCard(c, p, rankNum) {
+    var a = el('a', 'display:flex;align-items:center;padding:8px 10px;margin-top:6px;border-radius:12px;'
+      + 'background:' + c.surface + ';text-decoration:none;color:' + c.onSurface);
+    a.href = p.url;
+    var th = el('div', 'flex:none;width:40px;height:48px;margin-right:10px;border-radius:6px;overflow:hidden;background:#fff');
+    if (p.img) {
+      var im = el('img', 'width:100%;height:100%;object-fit:contain;display:block');
+      im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = p.img;
+      th.appendChild(im);
+    }
+    a.appendChild(th);
+    var col = el('div', 'flex:1;min-width:0');
+    col.appendChild(el('div', 'font:700 12px ' + FONT + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis',
+      '#' + rankNum + ' ' + p.title));
+    var bits = [];
+    if (p.price > 0) bits.push('₹' + fmt(Math.round(p.price)));
+    if (p.r > 0) bits.push('★ ' + p.r.toFixed(1));
+    var ct = countText(p.n);
+    if (ct) bits.push(ct);
+    col.appendChild(el('div', 'font:11px ' + FONT + ';color:' + c.subtle + ';margin-top:2px',
+      bits.length ? bits.join(' · ') : 'Tap to open'));
+    a.appendChild(col);
+    a.appendChild(el('span', 'flex:none;margin-left:8px;font:700 12px ' + FONT + ';color:' + c.accent, 'Open ›'));
+    return a;
+  }
+
   function drawPanel(force) {
     var box = document.getElementById(PANEL);
     if (!box) return;
     var sheet = box.firstChild, c = colors();
     var list = ranked(), rows = collapse(list), all = store.size;
+    var chat = panel.chat || (panel.chat = []);
     // Amazon changes the page all the time: redraw only when something shown has changed,
     // so the list keeps its scroll position.
-    var sig = [all, list.length, rows.length, panel.mode, panel.four, panel.scanning, panel.note, c.dark].join('|');
+    var sig = [all, list.length, rows.length, panel.mode, panel.four, panel.scanning, panel.note,
+      !!panel.inChat, chat.length, c.dark].join('|');
     if (!force && box.getAttribute('data-sig') === sig) return;
     box.setAttribute('data-sig', sig);
     var oldBody = sheet.querySelector('[data-body]');
@@ -831,21 +880,37 @@ final class AmazonSortScript {
     var handleRow = el('div', 'padding:10px 0 6px');
     handleRow.appendChild(el('div', 'width:36px;height:4px;border-radius:2px;margin:0 auto;background:' + c.stroke));
     zone.appendChild(handleRow);
-    var titles = el('div', 'padding:0 100px 4px 20px');
-    titles.appendChild(el('div', 'font:700 18px ' + FONT, 'Ranked'));
-    var sub = subtitleText(all, list.length, rows.length);
-    if (panel.scanning) sub += ' · loading ' + panel.note;
-    else if (panel.note) sub += ' · ' + panel.note;
+    if (panel.inChat) {
+      var back = el('div', 'position:absolute;top:10px;left:8px;width:40px;height:44px;display:flex;align-items:center;'
+        + 'justify-content:center;font:700 20px ' + FONT + ';color:' + c.onSurface + ';cursor:pointer', '←');
+      back.setAttribute('aria-label', 'Back to list');
+      tap(back, function () { panel.inChat = false; drawPanel(true); });
+      header.appendChild(back);
+    }
+    var titles = el('div', 'padding:0 100px 4px ' + (panel.inChat ? '52px' : '20px'));
+    titles.appendChild(el('div', 'font:700 18px ' + FONT, panel.inChat ? '✦ AI Chat' : 'Ranked'));
+    var sub = panel.inChat ? (list.length + (list.length === 1 ? ' item' : ' items') + ' in context')
+      : subtitleText(all, list.length, rows.length);
+    if (!panel.inChat) {
+      if (panel.scanning) sub += ' · loading ' + panel.note;
+      else if (panel.note) sub += ' · ' + panel.note;
+    }
     titles.appendChild(el('div', 'font:12px ' + FONT + ';color:' + c.subtle + ';margin-top:2px', sub));
     zone.appendChild(titles);
     header.appendChild(zone);
     var headerBtns = el('div', 'position:absolute;top:8px;right:6px;display:flex;align-items:center');
+    var canClear = panel.inChat ? chat.length > 0 : all > 0;
     var trash = el('div', 'width:44px;height:48px;display:flex;align-items:center;justify-content:center;cursor:pointer'
-      + (all === 0 ? ';opacity:.35;pointer-events:none' : ''));
+      + (!canClear ? ';opacity:.35;pointer-events:none' : ''));
     trash.setAttribute('role', 'button');
     trash.setAttribute('aria-label', 'Clear ranked list');
     trash.appendChild(trashSvg(c.subtle, 20));
     tap(trash, function () {
+      if (panel.inChat) {
+        panel.chat = [];
+        drawPanel(true);
+        return;
+      }
       if (!store.size) return;
       scanSeq++; panel.scanning = false; store.clear(); panel.scanned = 0; panel.note = ''; drawPanel(true);
       toast('Cleared. Products you scroll to from now on are collected again.');
@@ -860,56 +925,64 @@ final class AmazonSortScript {
     sheet.appendChild(header);
     attachSheetDrag(zone, sheet);
 
-    var segWrap = el('div', 'padding:4px 16px 8px;flex:none');
-    var seg = el('div', 'display:flex;border-radius:20px;background:' + c.chip);
-    seg.appendChild(segBtn(c, 'Most rated', panel.mode === 'count', function () { panel.mode = 'count'; panel.top = true; drawPanel(); }));
-    seg.appendChild(segBtn(c, 'Top rated', panel.mode === 'rating', function () { panel.mode = 'rating'; panel.top = true; drawPanel(); }));
-    seg.appendChild(segBtn(c, 'Best rated', panel.mode === 'best', function () { panel.mode = 'best'; panel.top = true; drawPanel(); }));
-    segWrap.appendChild(seg);
-    sheet.appendChild(segWrap);
-    var ctl = el('div', 'padding:0 16px 10px;flex:none');
-    var moreBtn = el('div', 'box-sizing:border-box;width:100%;height:36px;padding:0 14px;display:flex;align-items:center;'
-      + 'justify-content:center;border-radius:20px;cursor:pointer;white-space:nowrap;font:700 13px ' + FONT
-      + ';background:' + c.chip + ';color:' + c.onSurface, panel.scanning ? 'Loading…' : 'Load ' + PAGE_CAP + ' pages');
-    tap(moreBtn, function () { scanMore(); });
-    ctl.appendChild(moreBtn);
-    sheet.appendChild(ctl);
+    if (!panel.inChat) {
+      var segWrap = el('div', 'padding:4px 16px 8px;flex:none');
+      var seg = el('div', 'display:flex;border-radius:20px;background:' + c.chip);
+      seg.appendChild(segBtn(c, 'Most rated', panel.mode === 'count', function () { panel.mode = 'count'; panel.top = true; drawPanel(); }));
+      seg.appendChild(segBtn(c, 'Top rated', panel.mode === 'rating', function () { panel.mode = 'rating'; panel.top = true; drawPanel(); }));
+      seg.appendChild(segBtn(c, 'Best rated', panel.mode === 'best', function () { panel.mode = 'best'; panel.top = true; drawPanel(); }));
+      segWrap.appendChild(seg);
+      sheet.appendChild(segWrap);
+      var ctl = el('div', 'padding:0 16px 10px;flex:none');
+      var moreBtn = el('div', 'box-sizing:border-box;width:100%;height:36px;padding:0 14px;display:flex;align-items:center;'
+        + 'justify-content:center;border-radius:20px;cursor:pointer;white-space:nowrap;font:700 13px ' + FONT
+        + ';background:' + c.chip + ';color:' + c.onSurface, panel.scanning ? 'Loading…' : 'Load ' + PAGE_CAP + ' pages');
+      tap(moreBtn, function () { scanMore(); });
+      ctl.appendChild(moreBtn);
+      sheet.appendChild(ctl);
+    }
 
     var body = el('div', 'flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;'
-      + 'border-top:1px solid ' + c.stroke);
+      + 'border-top:1px solid ' + c.stroke + (panel.inChat ? ';padding:12px 14px' : ''));
     body.setAttribute('data-body', '1');
-    if (!rows.length) {
-      body.appendChild(el('div', 'padding:48px 32px;text-align:center;font:14px ' + FONT + ';color:' + c.subtle,
-        'Nothing collected yet. Scroll the results and products show up here.'));
+    if (panel.inChat) {
+      chat.forEach(function (msg) {
+        if (msg.role === 'user') {
+          var row = el('div', 'display:flex;justify-content:flex-end;margin-bottom:8px');
+          row.appendChild(el('div', 'max-width:85%;padding:9px 12px;border-radius:14px;background:' + c.accent
+            + ';color:' + c.onAccent + ';font:13px/1.4 ' + FONT, msg.text));
+          body.appendChild(row);
+        } else {
+          var wrap = el('div', 'margin-bottom:12px');
+          wrap.appendChild(el('div', 'padding:10px 12px;border-radius:14px;background:' + c.chip
+            + ';color:' + c.onSurface + ';font:13px/1.4 ' + FONT + ';white-space:pre-wrap', msg.text));
+          (msg.picks || []).forEach(function (idx) {
+            if (list[idx]) wrap.appendChild(chatPickCard(c, list[idx], idx + 1));
+          });
+          body.appendChild(wrap);
+        }
+      });
+      sheet.appendChild(body);
+      body.scrollTop = body.scrollHeight;
+    } else {
+      if (!rows.length) {
+        body.appendChild(el('div', 'padding:48px 32px;text-align:center;font:14px ' + FONT + ';color:' + c.subtle,
+          'Nothing collected yet. Scroll the results and products show up here.'));
+      }
+      rows.slice(0, 300).forEach(function (item, i) { body.appendChild(rowEl(c, item, i)); });
+      if (rows.length > 300) {
+        body.appendChild(el('div', 'padding:14px 16px;text-align:center;font:12px ' + FONT + ';color:' + c.subtle,
+          'Showing top 300 of ' + rows.length + ' rows'));
+      }
+      sheet.appendChild(body);
+      body.scrollTop = panel.top ? 0 : keep;
+      panel.top = false;
     }
-    rows.slice(0, 300).forEach(function (item, i) { body.appendChild(rowEl(c, item, i)); });
-    if (rows.length > 300) {
-      body.appendChild(el('div', 'padding:14px 16px;text-align:center;font:12px ' + FONT + ';color:' + c.subtle,
-        'Showing top 300 of ' + rows.length + ' rows'));
-    }
-    sheet.appendChild(body);
-    body.scrollTop = panel.top ? 0 : keep;
-    panel.top = false;
 
     // Thumb-Footer AI Dock (clean full-width input bar, no status/settings pill inside)
     var dock = el('div', 'flex:none;padding:8px 14px 12px;border-top:1px solid ' + c.stroke + ';background:' + c.surface);
-    var reply = el('div', 'display:none;background:' + c.chip + ';border-radius:12px;padding:10px 12px;margin-bottom:8px;max-height:140px;overflow-y:auto');
-    var replyHead = el('div', 'display:flex;align-items:center;justify-content:space-between;margin-bottom:4px');
-    var replyTitle = el('span', 'font:700 11px ' + FONT + ';color:' + c.accent, '✦ AI Pick');
-    var replyClose = el('span', 'font:14px ' + FONT + ';color:' + c.subtle + ';cursor:pointer;padding:0 4px', '✕');
-    tap(replyClose, function () { reply.style.display = 'none'; panel.aiText = ''; });
-    replyHead.appendChild(replyTitle); replyHead.appendChild(replyClose);
-    var replyBody = el('div', 'font:12.5px/1.4 ' + FONT + ';color:' + c.onSurface + ';white-space:pre-wrap', '');
-    reply.appendChild(replyHead); reply.appendChild(replyBody);
-    if (panel.aiText) {
-      reply.style.display = 'block';
-      replyTitle.textContent = panel.aiLabel || '✦ AI Pick';
-      replyBody.textContent = panel.aiText;
-    }
-    dock.appendChild(reply);
-
     var chips = el('div', 'display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;-webkit-overflow-scrolling:touch');
-    ['Best value', 'Most reliable', 'Compare top 3'].forEach(function (label) {
+    ['Best bang for buck', 'Most reliable', 'Compare top 3'].forEach(function (label) {
       var ch = el('span', 'flex:none;padding:5px 10px;border-radius:14px;background:' + c.chip + ';color:' + c.onSurface
         + ';font:700 11px ' + FONT + ';cursor:pointer;white-space:nowrap', label);
       tap(ch, function () { sendAi(label); });
@@ -921,7 +994,8 @@ final class AmazonSortScript {
     var inRow = el('div', 'display:flex;align-items:center;background:' + c.chip + ';border-radius:22px;padding:4px 4px 4px 14px');
     var inp = el('input', 'flex:1;min-width:0;border:none;outline:none;background:transparent;font:13px ' + FONT + ';color:' + c.onSurface);
     inp.type = 'text';
-    inp.placeholder = hasKey ? ('Ask AI about these ' + list.length + ' items…') : 'Set API key in Settings to use AI…';
+    inp.placeholder = panel.inChat ? 'Ask follow-up…'
+      : (hasKey ? ('Ask AI about these ' + list.length + ' items…') : 'Set API key in Settings to use AI…');
     var send = el('div', 'flex:none;width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;'
       + 'background:' + c.accent + ';color:' + c.onAccent + ';font:700 15px ' + FONT + ';cursor:pointer', '↑');
     function sendAi(q) {
@@ -937,21 +1011,24 @@ final class AmazonSortScript {
       if (!list.length) { toast('No products to analyze yet'); return; }
       var reqId = String(Date.now());
       panel.aiReq = reqId;
-      panel.aiLabel = '✦ Thinking…';
-      panel.aiText = 'Analyzing ' + Math.min(list.length, 25) + ' items…';
-      replyTitle.textContent = panel.aiLabel;
-      replyBody.textContent = panel.aiText;
-      reply.style.display = 'block';
+      panel.inChat = true;
+      chat.push({ role: 'user', text: text });
+      var pending = { role: 'ai', text: 'Analyzing ' + Math.min(list.length, 25) + ' items…', picks: [] };
+      chat.push(pending);
+      drawPanel(true);
       var payload = list.slice(0, 25).map(function (p) {
         return { id: p.id, title: p.title, price: p.price, rating: p.r, count: p.n, url: p.url, imageUrl: p.img };
       });
       window.__morpheAiReply = function (id, ans, err) {
         if (id !== panel.aiReq) return;
-        panel.aiLabel = err ? '✦ AI Error' : '✦ AI Pick';
-        panel.aiText = err || ans || '';
-        replyTitle.textContent = panel.aiLabel;
-        replyBody.textContent = panel.aiText;
-        reply.style.display = 'block';
+        if (err) {
+          pending.text = 'Error: ' + err;
+          pending.picks = [];
+        } else {
+          pending.text = stripPicks(ans || '');
+          pending.picks = parsePicks(ans || '', list);
+        }
+        drawPanel(true);
       };
       window.MorpheTools.askAi(reqId, JSON.stringify(payload), text);
     }

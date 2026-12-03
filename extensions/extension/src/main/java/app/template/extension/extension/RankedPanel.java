@@ -82,9 +82,16 @@ final class RankedPanel {
         LinearLayout header = new LinearLayout(activity);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(activity, 20), dp(activity, 8), dp(activity, 8), dp(activity, 4));
+        header.setPadding(dp(activity, 12), dp(activity, 8), dp(activity, 8), dp(activity, 4));
+        final TextView backBtn = text(activity, 20, true, theme.onSurface);
+        backBtn.setText("←");
+        backBtn.setGravity(Gravity.CENTER);
+        backBtn.setContentDescription("Back to list");
+        backBtn.setVisibility(View.GONE);
+        header.addView(backBtn, new LinearLayout.LayoutParams(dp(activity, 40), dp(activity, 44)));
         LinearLayout titles = new LinearLayout(activity);
         titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(dp(activity, 8), 0, 0, 0);
         final TextView title = text(activity, 18, true, theme.onSurface);
         final TextView subtitle = text(activity, 12, false, theme.subtle);
         titles.addView(title);
@@ -109,7 +116,7 @@ final class RankedPanel {
         sheet.addView(top);
 
         // Order row: clear sits as an icon beside close so there is no asymmetric chip row below.
-        LinearLayout segmented = new LinearLayout(activity);
+        final LinearLayout segmented = new LinearLayout(activity);
         segmented.setBackground(round(dp(activity, 20), theme.chip));
         final TextView most = segment(activity, theme, "Most rated");
         final TextView topRated = segment(activity, theme, "Top rated");
@@ -140,11 +147,22 @@ final class RankedPanel {
         empty.setText(savedMode
             ? "No saved items yet.\nTap the bookmark icon on any product or PDP card to save it here."
             : "Nothing collected yet.\nScroll the app's own list and products show up here.");
+
+        final android.widget.ScrollView chatScroll = new android.widget.ScrollView(activity);
+        chatScroll.setVisibility(View.GONE);
+        final LinearLayout chatLog = new LinearLayout(activity);
+        chatLog.setOrientation(LinearLayout.VERTICAL);
+        chatLog.setPadding(dp(activity, 14), dp(activity, 10), dp(activity, 14), dp(activity, 14));
+        chatScroll.addView(chatLog, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         FrameLayout body = new FrameLayout(activity);
         body.addView(list, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         body.addView(empty, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        body.addView(chatScroll, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         sheet.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         // Thumb-Footer AI Dock (clean full-width input bar, no status/settings pill inside)
@@ -156,43 +174,13 @@ final class RankedPanel {
         sheet.addView(dockDiv, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(activity, 1))));
 
-        final LinearLayout replyCard = new LinearLayout(activity);
-        replyCard.setOrientation(LinearLayout.VERTICAL);
-        replyCard.setBackground(round(dp(activity, 12), theme.chip));
-        replyCard.setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 10), dp(activity, 10));
-        replyCard.setVisibility(View.GONE);
-        LinearLayout replyHead = new LinearLayout(activity);
-        replyHead.setOrientation(LinearLayout.HORIZONTAL);
-        replyHead.setGravity(Gravity.CENTER_VERTICAL);
-        final TextView replyLabel = text(activity, 11, true, theme.accent);
-        replyLabel.setText("✦ AI Pick");
-        replyHead.addView(replyLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView replyClose = OverlayTheme.closeButton(activity, theme, new Runnable() {
-            @Override public void run() { replyCard.setVisibility(View.GONE); }
-        });
-        replyClose.setPadding(dp(activity, 6), 0, dp(activity, 4), 0);
-        replyHead.addView(replyClose);
-        replyCard.addView(replyHead);
-        android.widget.ScrollView replyScroll = OverlayTheme.cappedScrollView(activity, 140);
-        final TextView replyBody = text(activity, 13, false, theme.onSurface);
-        replyBody.setPadding(0, dp(activity, 4), 0, 0);
-        replyScroll.addView(replyBody);
-        LinearLayout.LayoutParams rsLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rsLp.topMargin = dp(activity, 2);
-        replyCard.addView(replyScroll, rsLp);
-        LinearLayout.LayoutParams rcLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rcLp.bottomMargin = dp(activity, 8);
-        dock.addView(replyCard, rcLp);
-
         android.widget.HorizontalScrollView chipScroll = new android.widget.HorizontalScrollView(activity);
         chipScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout chipRow = new LinearLayout(activity);
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
         String[] presets = savedMode
-            ? new String[]{"Pick winner", "Compare saved", "Best budget"}
-            : new String[]{"Best value", "Most reliable", "Compare top 3"};
+            ? new String[]{"Best bang for buck", "Pick winner", "Compare saved"}
+            : new String[]{"Best bang for buck", "Most reliable", "Compare top 3"};
         chipScroll.addView(chipRow);
         LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -220,6 +208,7 @@ final class RankedPanel {
         sheet.addView(dock);
 
         final List<Product> currentItems = new ArrayList<>();
+        final boolean[] inChat = {false};
         final Runnable refresh = new Runnable() {
             @Override public void run() {
                 List<Product> source = savedMode
@@ -229,23 +218,47 @@ final class RankedPanel {
                 currentItems.addAll(source);
                 List<Ranker.Row> rows = savedMode ? wrapSaved(source) : Ranker.collapse(source);
                 adapter.set(rows);
-                empty.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
                 int total = savedMode ? SavedStore.size(activity) : RankedStore.size();
-                title.setText(savedMode ? "Saved" : "Ranked");
-                subtitle.setText(savedMode
-                    ? (total + (total == 1 ? " saved item" : " saved items") + " · kept across sessions")
-                    : subtitle(total, source.size(), rows.size()));
-                select(most, theme, sMode == SortState.Mode.COUNT);
-                select(topRated, theme, sMode == SortState.Mode.RATING);
-                select(best, theme, sMode == SortState.Mode.BEST);
-                clear.setAlpha(total == 0 ? 0.35f : 1f);
-                clear.setEnabled(total > 0);
-                aiInput.setHint(AiSettings.hasKey(activity)
-                    ? "Ask AI about these " + source.size() + " items…"
-                    : "Set API key in Settings to use AI…");
+                if (inChat[0]) {
+                    backBtn.setVisibility(View.VISIBLE);
+                    segmented.setVisibility(View.GONE);
+                    list.setVisibility(View.GONE);
+                    empty.setVisibility(View.GONE);
+                    chatScroll.setVisibility(View.VISIBLE);
+                    title.setText("✦ AI Chat");
+                    subtitle.setText(source.size() + (source.size() == 1 ? " item" : " items") + " in context");
+                    boolean hasMsgs = chatLog.getChildCount() > 0;
+                    clear.setAlpha(hasMsgs ? 1f : 0.35f);
+                    clear.setEnabled(hasMsgs);
+                    aiInput.setHint("Ask follow-up…");
+                } else {
+                    backBtn.setVisibility(View.GONE);
+                    segmented.setVisibility(View.VISIBLE);
+                    list.setVisibility(View.VISIBLE);
+                    empty.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
+                    chatScroll.setVisibility(View.GONE);
+                    title.setText(savedMode ? "Saved" : "Ranked");
+                    subtitle.setText(savedMode
+                        ? (total + (total == 1 ? " saved item" : " saved items") + " · kept across sessions")
+                        : subtitle(total, source.size(), rows.size()));
+                    select(most, theme, sMode == SortState.Mode.COUNT);
+                    select(topRated, theme, sMode == SortState.Mode.RATING);
+                    select(best, theme, sMode == SortState.Mode.BEST);
+                    clear.setAlpha(total == 0 ? 0.35f : 1f);
+                    clear.setEnabled(total > 0);
+                    aiInput.setHint(AiSettings.hasKey(activity)
+                        ? "Ask AI about these " + source.size() + " items…"
+                        : "Set API key in Settings to use AI…");
+                }
             }
         };
         refreshHolder[0] = refresh;
+        backBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                inChat[0] = false;
+                refresh.run();
+            }
+        });
 
         final java.util.function.Consumer<String> askAi = new java.util.function.Consumer<String>() {
             @Override public void accept(final String query) {
@@ -260,24 +273,60 @@ final class RankedPanel {
                 }
                 String q = query == null ? "" : query.trim();
                 if (q.isEmpty()) return;
+                inChat[0] = true;
+                refresh.run();
+
+                TextView userBubble = text(activity, 13, false, theme.onAccent);
+                userBubble.setText(q);
+                userBubble.setBackground(round(dp(activity, 14), theme.accent));
+                userBubble.setPadding(dp(activity, 12), dp(activity, 9), dp(activity, 12), dp(activity, 9));
+                LinearLayout.LayoutParams ubLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ubLp.gravity = Gravity.END;
+                ubLp.bottomMargin = dp(activity, 8);
+                chatLog.addView(userBubble, ubLp);
+
                 AiSettings.Config cfg = AiSettings.load(activity);
+                final LinearLayout aiWrap = new LinearLayout(activity);
+                aiWrap.setOrientation(LinearLayout.VERTICAL);
+                final TextView aiBubble = text(activity, 13, false, theme.onSurface);
+                aiBubble.setText("Analyzing " + Math.min(currentItems.size(), 25) + " items (" + cfg.activeModel() + ")…");
+                aiBubble.setBackground(round(dp(activity, 14), theme.chip));
+                aiBubble.setPadding(dp(activity, 12), dp(activity, 9), dp(activity, 12), dp(activity, 9));
+                aiWrap.addView(aiBubble, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                LinearLayout.LayoutParams awLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                awLp.bottomMargin = dp(activity, 12);
+                chatLog.addView(aiWrap, awLp);
+                chatScroll.post(new Runnable() {
+                    @Override public void run() { chatScroll.fullScroll(View.FOCUS_DOWN); }
+                });
+
                 int median = Ranker.medianCount(RankedStore.snapshot());
                 if (median <= 0) median = Ranker.medianCount(currentItems);
                 String prompt = AiClient.buildListPrompt(currentItems, q, savedMode, cfg.responseMode, median);
-                replyLabel.setText("✦ Thinking (" + cfg.activeModel() + ")…");
-                replyBody.setText("Analyzing " + Math.min(currentItems.size(), 25) + " items…");
-                replyCard.setVisibility(View.VISIBLE);
                 sendBtn.setEnabled(false);
                 AiClient.ask(cfg, AiClient.systemPrompt(cfg.responseMode), prompt, new AiClient.Callback() {
                     @Override public void onResult(String textReply, String error) {
                         sendBtn.setEnabled(true);
                         if (error != null) {
-                            replyLabel.setText("✦ AI Error");
-                            replyBody.setText(error);
+                            aiBubble.setText("Error: " + error);
                         } else {
-                            replyLabel.setText("✦ AI Pick");
-                            replyBody.setText(textReply);
+                            aiBubble.setText(AiClient.stripPicksLine(textReply));
+                            List<Integer> picks = AiClient.parsePickIndices(textReply, currentItems.size());
+                            for (int idx : picks) {
+                                final Product p = currentItems.get(idx);
+                                aiWrap.addView(buildChatProductCard(activity, theme, p, idx + 1, new Runnable() {
+                                    @Override public void run() {
+                                        if (open(activity, p)) dialog.dismiss();
+                                    }
+                                }));
+                            }
                         }
+                        chatScroll.post(new Runnable() {
+                            @Override public void run() { chatScroll.fullScroll(View.FOCUS_DOWN); }
+                        });
                     }
                 });
             }
@@ -331,16 +380,21 @@ final class RankedPanel {
         });
         clear.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
+                if (inChat[0]) {
+                    chatLog.removeAllViews();
+                    refresh.run();
+                    return;
+                }
                 if (savedMode) {
                     if (SavedStore.size(activity) == 0) return;
                     SavedStore.clear(activity);
-                    replyCard.setVisibility(View.GONE);
+                    chatLog.removeAllViews();
                     refresh.run();
                     toast(activity, "Saved list cleared.");
                 } else {
                     if (RankedStore.size() == 0) return;
                     RankedStore.clear();
-                    replyCard.setVisibility(View.GONE);
+                    chatLog.removeAllViews();
                     refresh.run();
                     toast(activity, "Cleared. Products you scroll to from now on are collected again.");
                 }
@@ -359,6 +413,60 @@ final class RankedPanel {
         dialog.setContentView(sheet);
         refresh.run();
         OverlayTheme.showBottomSheetWindow(activity, dialog, 0.88f, true);
+    }
+
+    private static View buildChatProductCard(final Activity activity, OverlayTheme theme,
+                                             final Product p, int rankNum, final Runnable onOpen) {
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackground(round(dp(activity, 12), theme.surface));
+        card.setPadding(dp(activity, 10), dp(activity, 8), dp(activity, 10), dp(activity, 8));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.topMargin = dp(activity, 6);
+        card.setLayoutParams(clp);
+
+        ImageView thumb = new ImageView(activity);
+        thumb.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        thumb.setBackground(round(dp(activity, 6), Color.WHITE));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(dp(activity, 40), dp(activity, 48));
+        tlp.rightMargin = dp(activity, 10);
+        card.addView(thumb, tlp);
+        ImageLoader.load(thumb, p.imageUrl, dp(activity, 80), dp(activity, 96));
+
+        LinearLayout info = new LinearLayout(activity);
+        info.setOrientation(LinearLayout.VERTICAL);
+        TextView t = text(activity, 12, true, theme.onSurface);
+        t.setText("#" + rankNum + " " + p.title);
+        t.setMaxLines(1);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        info.addView(t);
+        StringBuilder meta = new StringBuilder();
+        String pr = priceText(p);
+        if (!pr.isEmpty()) meta.append(pr);
+        if (p.hasRating()) {
+            if (meta.length() > 0) meta.append(" · ");
+            meta.append(String.format(Locale.US, "★ %.1f", p.rating));
+        }
+        String ct = countText(p);
+        if (!ct.isEmpty()) {
+            if (meta.length() > 0) meta.append(" · ");
+            meta.append(ct);
+        }
+        TextView sub = text(activity, 11, false, theme.subtle);
+        sub.setText(meta.length() > 0 ? meta.toString() : "Tap to open");
+        info.addView(sub);
+        card.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView go = text(activity, 12, true, theme.accent);
+        go.setText("Open ›");
+        go.setPadding(dp(activity, 8), dp(activity, 4), dp(activity, 2), dp(activity, 4));
+        card.addView(go);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { onOpen.run(); }
+        });
+        return card;
     }
 
     private static List<Ranker.Row> wrapSaved(List<Product> items) {

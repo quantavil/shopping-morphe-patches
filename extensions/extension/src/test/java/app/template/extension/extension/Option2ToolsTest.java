@@ -119,5 +119,9 @@ public class Option2ToolsTest {
         assertTrue(prompt.contains("Niche Cable"));
         assertTrue(AiClient.systemPrompt(AiSettings.ResponseMode.CONCISE)
             .contains("median review count"));
+
+        String raw = "Go with #1 for best bang for buck.\nPICKS: 1, 3";
+        assertEquals("Go with #1 for best bang for buck.", AiClient.stripPicksLine(raw));
+        assertEquals(Arrays.asList(0, 2), AiClient.parsePickIndices(raw, 5));
     }
 }

@@ -302,11 +302,50 @@ final class AiClient {
     static String systemPrompt(AiSettings.ResponseMode mode) {
         String base = "You are a sharp Indian e-commerce shopping assistant. Compare value, rating, "
             + "and review volume relative to the current search's median review count (never flag low "
-            + "counts as suspicious when the whole category has low counts). Use INR (₹). Plain text only, no markdown tables.";
+            + "counts as suspicious when the whole category has low counts). Use INR (₹). Plain text only, no markdown tables. "
+            + "When recommending products from a numbered list, end with a final line in the exact format: "
+            + "PICKS: 1, 3 (using the 1-based item numbers you recommend, max 4).";
         if (mode == AiSettings.ResponseMode.DETAILED) {
             return base + " Give structured bullet points with clear pros, cons, and a final pick.";
         }
         return base + " Be very concise: 2-4 short sentences or bullets with a clear pick.";
+    }
+
+    static List<Integer> parsePickIndices(String raw, int maxSize) {
+        List<Integer> out = new ArrayList<>();
+        if (raw == null || maxSize <= 0) return out;
+        String[] lines = raw.split("\\r?\\n");
+        for (int i = lines.length - 1; i >= 0; i--) {
+            String line = lines[i].trim();
+            if (line.toLowerCase(Locale.ROOT).startsWith("picks:")) {
+                String rest = line.substring(6);
+                String[] parts = rest.split("[,\\s#]+");
+                for (String part : parts) {
+                    if (part.isEmpty()) continue;
+                    try {
+                        int idx = Integer.parseInt(part) - 1;
+                        if (idx >= 0 && idx < maxSize && !out.contains(idx)) {
+                            out.add(idx);
+                            if (out.size() >= 4) break;
+                        }
+                    } catch (NumberFormatException ignored) {}
+                }
+                break;
+            }
+        }
+        return out;
+    }
+
+    static String stripPicksLine(String raw) {
+        if (raw == null) return "";
+        String[] lines = raw.split("\\r?\\n");
+        StringBuilder sb = new StringBuilder();
+        for (String line : lines) {
+            if (line.trim().toLowerCase(Locale.ROOT).startsWith("picks:")) continue;
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(line);
+        }
+        return sb.toString().trim();
     }
 
     static String buildListPrompt(List<Product> items, String userQuery, boolean isSaved,
