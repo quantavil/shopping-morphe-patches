@@ -1,3 +1,9 @@
+## [1.2.1](https://github.com/quantavil/shopping-morphe-patches/compare/v1.2.0...v1.2.1) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* draw the price history button as a vector icon instead of an emoji ([0099ce1](https://github.com/quantavil/shopping-morphe-patches/commit/0099ce13fb161c6702fb2417aa41848830ce2f54))
+
 ## [1.2.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-03)
 
 ### ✨ New Features
