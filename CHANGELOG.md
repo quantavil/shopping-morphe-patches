@@ -1,3 +1,9 @@
+## [1.2.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-03)
+
+### ✨ New Features
+
+* add price history lookup through Price History ([242e155](https://github.com/quantavil/shopping-morphe-patches/commit/242e15500dabac20eedb29f6f7180643cb4e7c44))
+
 ## [1.1.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.0.2...v1.1.0) (2026-12-03)
 
 ### ✨ New Features

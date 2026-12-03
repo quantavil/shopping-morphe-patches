@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-03T15:24:38",
-  "description": "## [1.1.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.0.2...v1.1.0) (2026-12-03)\n\n### ✨ New Features\n\n* add Block analytics and tracking patch and a Best rated sort ([cf5be7b](https://github.com/quantavil/shopping-morphe-patches/commit/cf5be7b98d93713de2db31edd7d859ebd4ea414a))",
-  "download_url": "https://github.com/quantavil/shopping-morphe-patches/releases/download/v1.1.0/patches-1.1.0.mpp",
+  "created_at": "2026-12-03T15:35:01",
+  "description": "## [1.2.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-03)\n\n### ✨ New Features\n\n* add price history lookup through Price History ([242e155](https://github.com/quantavil/shopping-morphe-patches/commit/242e15500dabac20eedb29f6f7180643cb4e7c44))",
+  "download_url": "https://github.com/quantavil/shopping-morphe-patches/releases/download/v1.2.0/patches-1.2.0.mpp",
   "signature_download_url": "",
-  "version": "1.1.0"
+  "version": "1.2.0"
 }
