@@ -27,7 +27,7 @@ None of these apps can sort by *how many* people rated a product. Amazon's "Avg.
 - **Hide ads**: sponsored products and ad widgets are removed.
 - **Ranked list**: one bottom sheet with every product from every page you loaded, with thumbnail, price, rating and rating count. Colour variants of the same style are merged into one row.
 - **In the app's own Sort menu**: *Most rated* and *Top rated* appear next to "Price - low to high".
-- **Price history**: a 📈 button on every Ranked row opens that product in the [Price History](https://pricehistoryapp.com/) app, with its price chart. Works for all four apps.
+- **Price history**: a trend-line button on every Ranked row opens that product in the [Price History](https://pricehistoryapp.com/) app, with its price chart. Works for all four apps.
 - **Block analytics and tracking** (separate patch, Flipkart, Myntra and Meesho): switches off the Firebase Analytics, Crashlytics, Performance, AppsFlyer and Facebook App Events SDKs.
 - **Install alongside original**: the patched app is a separate copy (`<App> Morphe`), so your original app and its data stay untouched.
 
@@ -58,7 +58,7 @@ The numbers are each app's own; the list is not a verdict on the product.
 
 ### Price history
 
-Each Ranked row has a 📈 button. It shares the product link to the **Price History** Android app (`in.pricehistory.app`), which shows the price chart, and its price-drop tracking.
+Each Ranked row has a trend-line button. It shares the product link to the **Price History** Android app (`in.pricehistory.app`), which shows the price chart, and its price-drop tracking.
 
 - Without that app installed, the link is copied, the site's page for the store opens (Meesho: the home page), and you paste it into the box.
 - On a product page (outside the Ranked sheet) use the app's own **Share** button and pick Price History.
@@ -134,7 +134,7 @@ Known rough edges:
 - The button can stay on a product page for up to three minutes after a listing.
 - The sheet keeps products from earlier pages, home feed included, until you clear it.
 - On Amazon, *Hide ads*, *4★+* and *Load 5 more pages* were not re-checked in 1.0.0.
-- The 📈 button was checked on a device in Myntra only; Flipkart, Meesho and Amazon use the same code but Price History's handling of their links was not confirmed.
+- The trend-line button was checked on a device in Myntra only; Flipkart, Meesho and Amazon use the same code but Price History's handling of their links was not confirmed.
 
 ## Build
 

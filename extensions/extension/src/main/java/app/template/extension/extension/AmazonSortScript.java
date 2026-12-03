@@ -620,7 +620,21 @@ final class AmazonSortScript {
     col.appendChild(meta);
     a.appendChild(col);
     var hist = el('span', 'flex:none;margin-left:8px;width:44px;height:44px;border-radius:22px;display:flex;'
-      + 'align-items:center;justify-content:center;font-size:18px;background:' + c.chip, '\uD83D\uDCC8');
+      + 'align-items:center;justify-content:center;background:' + c.chip);
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '22');
+    svg.setAttribute('height', '22');
+    var line = document.createElementNS(NS, 'path');
+    line.setAttribute('d', 'M3 17l6-6 4 3 8-8M15 6h6v6');
+    line.setAttribute('fill', 'none');
+    line.setAttribute('stroke', c.accent);
+    line.setAttribute('stroke-width', '2');
+    line.setAttribute('stroke-linecap', 'round');
+    line.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(line);
+    hist.appendChild(svg);
     hist.setAttribute('role', 'button');
     hist.setAttribute('aria-label', 'Price history');
     tap(hist, function () { priceHistory(p.url); });

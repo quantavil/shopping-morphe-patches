@@ -322,7 +322,8 @@ final class RankedPanel {
         @Override public long getItemId(int position) { return position; }
 
         private static final class Holder {
-            TextView rank, title, price, rating, count, variants, history;
+            TextView rank, title, price, rating, count, variants;
+            ImageView history;
             ImageView thumb;
         }
 
@@ -413,10 +414,11 @@ final class RankedPanel {
             row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             // Price history of this product, in the Price History app (or its site).
-            h.history = text(activity, 18, false, theme.accent);
-            h.history.setText("📈");
+            h.history = new ImageView(activity);
+            h.history.setImageDrawable(new TrendIcon(theme.accent));
+            h.history.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            h.history.setPadding(dp(activity, 11), dp(activity, 11), dp(activity, 11), dp(activity, 11));
             h.history.setContentDescription("Price history");
-            h.history.setGravity(Gravity.CENTER);
             h.history.setClickable(true);
             h.history.setFocusable(false);
             h.history.setBackground(round(dp(activity, 20), theme.chip));

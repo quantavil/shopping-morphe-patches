@@ -50,6 +50,10 @@ public class AmazonSortScriptTest {
         assertTrue(JS.contains("window.MorpheHistory.open(url)"));
         assertTrue(JS.contains("'aria-label', 'Price history'"));
         // the button must not open the product: the row's link is cancelled by tap()
+        // an SVG line icon, the same shape as the native one, and no emoji
+        assertTrue(JS.contains("'" + TrendIcon.SVG_PATH + "'"));
+        assertFalse(JS.contains("\\uD83D"));
+        assertFalse(JS.contains("📈"));
         assertTrue(JS.contains("tap(hist, function () { priceHistory(p.url); })"));
     }
 
