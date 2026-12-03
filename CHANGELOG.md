@@ -1,3 +1,9 @@
+## [1.0.1](https://github.com/quantavil/shopping-morphe-patches/compare/v1.0.0...v1.0.1) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* target only the latest version of each app ([7aae62a](https://github.com/quantavil/shopping-morphe-patches/commit/7aae62a4a6b96085bf1cbec1e6dcd7102adc4f77))
+
 ## 1.0.0 (2026-12-03)
 
 ### ⚠ BREAKING CHANGES
