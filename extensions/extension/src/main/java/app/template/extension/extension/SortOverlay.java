@@ -141,7 +141,8 @@ final class SortOverlay {
                 if (!show) menu.setVisibility(View.GONE);
                 SortState.Mode mode = SortState.mode();
                 fab.setActive(mode != SortState.Mode.OFF || SortState.minFour() || SortState.hideAds());
-                state(sort, theme, mode != SortState.Mode.OFF, mode == SortState.Mode.RATING
+                state(sort, theme, mode != SortState.Mode.OFF, mode == SortState.Mode.BEST
+                    ? "Sort · best rated" : mode == SortState.Mode.RATING
                     ? "Sort · top rated" : mode == SortState.Mode.COUNT ? "Sort · most rated" : "Sort · off");
                 state(four, theme, SortState.minFour(), "4★+ only");
                 state(ads, theme, SortState.hideAds(), "Hide ads");
@@ -161,7 +162,9 @@ final class SortOverlay {
                     ? "Most rated: new results will load sorted by number of ratings"
                     : next == SortState.Mode.RATING
                         ? "Top rated: new results will load sorted by average rating"
-                        : "Sorting: off");
+                        : next == SortState.Mode.BEST
+                            ? "Best rated: sorted by rating, weighted by how many ratings back it"
+                            : "Sorting: off");
                 refresh.run();
             }
         });

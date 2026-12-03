@@ -113,6 +113,8 @@ final class RankedPanel {
         final TextView topRated = segment(activity, theme, "Top rated");
         segmented.addView(most, new LinearLayout.LayoutParams(0, dp(activity, 36), 1f));
         segmented.addView(topRated, new LinearLayout.LayoutParams(0, dp(activity, 36), 1f));
+        final TextView best = segment(activity, theme, "Best rated");
+        segmented.addView(best, new LinearLayout.LayoutParams(0, dp(activity, 36), 1f));
         controls.addView(segmented, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f));
         final TextView four = chip(activity, theme);
         final TextView clear = chip(activity, theme);
@@ -151,6 +153,7 @@ final class RankedPanel {
                 subtitle.setText(subtitle(total, ranked.size(), rows.size()));
                 select(most, theme, sMode == SortState.Mode.COUNT);
                 select(topRated, theme, sMode == SortState.Mode.RATING);
+                select(best, theme, sMode == SortState.Mode.BEST);
                 toggle(four, theme, sMinFour, "4★+");
                 toggle(clear, theme, false, "Clear");
             }
@@ -165,6 +168,13 @@ final class RankedPanel {
         topRated.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 sMode = SortState.Mode.RATING;
+                refresh.run();
+                list.setSelection(0);
+            }
+        });
+        best.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                sMode = SortState.Mode.BEST;
                 refresh.run();
                 list.setSelection(0);
             }

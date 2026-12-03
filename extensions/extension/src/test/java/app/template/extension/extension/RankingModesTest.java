@@ -53,6 +53,21 @@ public class RankingModesTest {
     }
 
     @Test
+    public void bestRatedWeighsTheAverageByHowManyRatingsBackIt() {
+        List<Product> in = Arrays.asList(
+            p("tiny-five", 5.0, 3), p("solid", 4.5, 20000), p("mid", 4.7, 400), p("weak", 3.8, 90000), p("none", -1, -1));
+        assertEquals("mid,solid,tiny-five,weak,none", ids(Ranker.rank(in, SortState.Mode.BEST, false)));
+        assertTrue(Ranker.bayes(5.0, 3) < Ranker.bayes(4.5, 20000));
+        assertEquals(-1, Ranker.bayes(4.5, -1), 0);
+        assertEquals(-1, Ranker.bayes(-1, 100), 0);
+    }
+
+    @Test
+    public void diagnosticsAreOffInShippedBuilds() {
+        assertFalse(Diag.ENABLED);
+    }
+
+    @Test
     public void unknownGoesLastInOriginalOrderAndIsNeverZero() {
         List<Product> in = Arrays.asList(p("x", -1, -1), p("a", 3.0, 10), p("y", -1, -1), p("b", 4.0, 5));
         assertEquals("a,b,x,y", ids(Ranker.rank(in, COUNT, false)));
@@ -89,10 +104,11 @@ public class RankingModesTest {
     }
 
     @Test
-    public void sortButtonCyclesOffMostRatedTopRatedOff() {
+    public void sortButtonCyclesOffMostTopBestOff() {
         assertEquals(COUNT, OFF.next());
         assertEquals(RATING, COUNT.next());
-        assertEquals(OFF, RATING.next());
+        assertEquals(SortState.Mode.BEST, RATING.next());
+        assertEquals(OFF, SortState.Mode.BEST.next());
         assertEquals(RATING, SortState.Mode.parse("RATING"));
         assertNull(SortState.Mode.parse("nonsense"));
         assertNull(SortState.Mode.parse(null));

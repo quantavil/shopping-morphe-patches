@@ -22,11 +22,12 @@ None of these apps can sort by *how many* people rated a product. Amazon's "Avg.
 
 ## Features
 
-- **Most rated / Top rated** sort, ties broken by the other number. Unrated products go last and are never treated as 0.
+- **Most rated / Top rated / Best rated** sort. Ties are broken by the other number. *Best rated* is a Bayesian average, so 5.0 from three ratings does not beat 4.5 from twenty thousand. Unrated products go last and are never treated as 0.
 - **4★+ only** filter. A product with no rating is unknown, not "below 4", so it stays.
 - **Hide ads**: sponsored products and ad widgets are removed.
 - **Ranked list**: one bottom sheet with every product from every page you loaded, with thumbnail, price, rating and rating count. Colour variants of the same style are merged into one row.
 - **In the app's own Sort menu**: *Most rated* and *Top rated* appear next to "Price - low to high".
+- **Block analytics and tracking** (separate patch, Flipkart, Myntra and Meesho): switches off the Firebase Analytics, Crashlytics, Performance, AppsFlyer and Facebook App Events SDKs.
 - **Install alongside original**: the patched app is a separate copy (`<App> Morphe`), so your original app and its data stay untouched.
 
 ## The Morphe button
@@ -37,7 +38,7 @@ Tap it for the menu:
 
 | Row | What it does |
 |---|---|
-| **Sort · off / most rated / top rated** | Cycles the order of every page loaded *after* you tap. |
+| **Sort · off / most / top / best rated** | Cycles the order of every page loaded *after* you tap. |
 | **4★+ only** | Hides products rated below 4.0. |
 | **Hide ads** | Removes sponsored products. |
 | **Ranked list · N** | Opens the Ranked sheet with all N products seen so far. |
@@ -46,7 +47,7 @@ Everything starts off and is remembered.
 
 ### The Ranked sheet
 
-Each page is sorted as it arrives, so on its own a well-rated item on page 3 can't move above page 1. The Ranked sheet fixes that: it holds every product seen so far, ordered by *Most rated* or *Top rated* (with the 4★+ filter), and tapping a row opens the product in the app.
+Each page is sorted as it arrives, so on its own a well-rated item on page 3 can't move above page 1. The Ranked sheet fixes that: it holds every product seen so far, ordered by *Most rated*, *Top rated* or *Best rated* (with the 4★+ filter), and tapping a row opens the product in the app.
 
 - **Clear** starts over. The list also resets after 20 minutes without a new page, and shows at most 300 rows.
 - **Amazon** can also **load 5 more result pages** itself (it runs in a WebView, so it fetches with the page's own session).
@@ -81,6 +82,14 @@ Amazon Shopping (the global app) is not supported. Original apps ship as split A
 1. Open **Morphe Manager** → **Settings → Patch sources**.
 2. Add `https://github.com/quantavil/shopping-morphe-patches` (or tap the badge at the top).
 3. Pick the app, enable **Sort by number of ratings**, and build.
+
+### Block analytics and tracking
+
+An optional patch for Flipkart, Myntra and Meesho. It sets the SDKs' own manifest switches (analytics, advertising-ID, Crashlytics and Performance collection, Facebook auto-init and auto-logging) to off, and turns the reporting methods of Firebase Analytics, Crashlytics, AppsFlyer and Facebook App Events into no-ops. SDKs an app does not ship are skipped, so it works across versions. Shopping, sign-in, payments and push notifications are not touched.
+
+- It does not reach an app's own in-house analytics (Flipkart's, for example), and Amazon is not covered because it uses no third-party analytics SDK.
+- Crashlytics' native crash handler still loads, but it has collection turned off and uploads nothing.
+- Verified on a device: Myntra logs `App measurement disabled via the manifest`.
 
 ### Next to the original app
 

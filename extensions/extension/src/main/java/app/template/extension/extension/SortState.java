@@ -19,13 +19,16 @@ final class SortState {
         /** Most ratings first (ties: higher average). */
         COUNT,
         /** Highest average rating first (ties: more ratings). */
-        RATING;
+        RATING,
+        /** Bayesian average: a high rating counts for more the more ratings back it. */
+        BEST;
 
-        /** The next mode when the user taps the sort button: off, most rated, top rated, off… */
+        /** The next mode when the user taps the sort button: off, most, top, best rated, off… */
         Mode next() {
             switch (this) {
                 case OFF: return COUNT;
                 case COUNT: return RATING;
+                case RATING: return BEST;
                 default: return OFF;
             }
         }

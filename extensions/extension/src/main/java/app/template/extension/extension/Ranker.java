@@ -11,6 +11,7 @@ import java.util.List;
  * <ul>
  *   <li>{@code COUNT}: most ratings first; ties go to the higher average.</li>
  *   <li>{@code RATING}: highest average first; ties go to more ratings.</li>
+ *   <li>{@code BEST}: Bayesian average (see {@link #bayes}); ties go to more ratings.</li>
  *   <li>A product with nothing to sort by (no count / no rating) goes last and
  *       keeps its original order. Unknown is never treated as zero.</li>
  *   <li>The 4★+ filter drops products rated below 4.0. A product with no rating
@@ -26,6 +27,20 @@ final class Ranker {
     private static final int LARGE_COUNT = 1000;
     private static final java.util.regex.Pattern NON_ALNUM = java.util.regex.Pattern.compile("[^a-z0-9]+");
 
+    /** How many ratings it takes for a product's own average to outweigh the prior. */
+    private static final double PRIOR_COUNT = 50;
+    /** The average assumed for a product with no ratings of its own. */
+    private static final double PRIOR_RATING = 4.0;
+
+    /**
+     * Bayesian average, so a 5.0 from three ratings does not beat a 4.5 from twenty thousand.
+     * -1 when either number is unknown.
+     */
+    static double bayes(double rating, int count) {
+        if (rating <= 0 || count <= 0) return -1;
+        return (count * rating + PRIOR_COUNT * PRIOR_RATING) / (count + PRIOR_COUNT);
+    }
+
     /** True when the 4★+ filter would drop a product with this rating (-1 = unknown = kept). */
     static boolean belowMin(double rating) {
         return rating > 0 && rating < MIN_RATING;
@@ -36,6 +51,10 @@ final class Ranker {
      * ahead of {@code b}. Unknown values (-1) compare as the worst.
      */
     static int compare(SortState.Mode mode, double ratingA, int countA, double ratingB, int countB) {
+        if (mode == SortState.Mode.BEST) {
+            int byScore = Double.compare(bayes(ratingB, countB), bayes(ratingA, countA));
+            return byScore != 0 ? byScore : Integer.compare(countB, countA);
+        }
         if (mode == SortState.Mode.RATING) {
             int byRating = Double.compare(ratingB, ratingA);
             return byRating != 0 ? byRating : Integer.compare(countB, countA);
@@ -46,6 +65,7 @@ final class Ranker {
 
     /** Is there anything to sort by in this mode? */
     static boolean known(SortState.Mode mode, double rating, int count) {
+        if (mode == SortState.Mode.BEST) return rating > 0 && count > 0;
         return mode == SortState.Mode.RATING ? rating > 0 : count > 0;
     }
 
