@@ -112,9 +112,10 @@ public class Option2ToolsTest {
     @Test
     public void aiPromptsIncludeMedianBaselineNotStaticThreshold() {
         Product p = new Product("1", "Niche Cable", 299, 4.5, 45, "https://www.amazon.in/dp/B000000001", null);
-        String prompt = AiClient.buildPdpPrompt(p, Arrays.asList(p), "Pros & cons",
-            AiSettings.ResponseMode.CONCISE, 38);
+        String prompt = AiClient.buildPdpPrompt(p, "Braided nylon · 60W PD fast charge",
+            Arrays.asList(p), "Pros & cons", AiSettings.ResponseMode.CONCISE, 38);
         assertTrue(prompt.contains("median reviews: 38"));
+        assertTrue(prompt.contains("Braided nylon · 60W PD fast charge"));
         assertTrue(prompt.contains("Niche Cable"));
         assertTrue(AiClient.systemPrompt(AiSettings.ResponseMode.CONCISE)
             .contains("median review count"));

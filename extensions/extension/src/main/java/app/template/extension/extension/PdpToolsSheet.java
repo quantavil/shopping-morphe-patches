@@ -14,8 +14,10 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import static app.template.extension.extension.OverlayTheme.closeButton;
 import static app.template.extension.extension.OverlayTheme.dp;
@@ -33,13 +35,17 @@ final class PdpToolsSheet {
     private PdpToolsSheet() {}
 
     static void show(final Activity activity, final String url,
-                     final Product overrideProduct, final String overrideRankSummary) {
+                     final Product overrideProduct, final String overrideRankSummary,
+                     final String overrideDetails) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         final OverlayTheme theme = OverlayTheme.of(activity);
         final Product resolved = SavedStore.resolveForUrl(activity, url);
         final Product product = mergeProduct(overrideProduct, resolved);
         if (product == null) return;
         final String cleanLink = SavedStore.cleanUrl(product.url != null ? product.url : url);
+        final String pageDetails = (overrideDetails != null && !overrideDetails.trim().isEmpty())
+            ? overrideDetails.trim()
+            : extractActivityDetails(activity);
 
         final Dialog dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -208,7 +214,7 @@ final class PdpToolsSheet {
                     AiSettings.Config cfg = AiSettings.load(activity);
                     List<Product> session = RankedStore.ranked(SortState.Mode.BEST, false);
                     int median = Ranker.medianCount(session);
-                    String prompt = AiClient.buildPdpPrompt(product, session, q, cfg.responseMode, median);
+                    String prompt = AiClient.buildPdpPrompt(product, pageDetails, session, q, cfg.responseMode, median);
                     replyText.setText("Analyzing with " + cfg.activeModel() + "…");
                     replyBox.setVisibility(View.VISIBLE);
                     AiClient.ask(cfg, AiClient.systemPrompt(cfg.responseMode), prompt, new AiClient.Callback() {
@@ -239,6 +245,50 @@ final class PdpToolsSheet {
                 Math.round(activity.getResources().getDisplayMetrics().widthPixels * 0.90f));
             w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
+    }
+
+    private static String extractActivityDetails(Activity activity) {
+        try {
+            View decor = activity.getWindow() != null ? activity.getWindow().getDecorView() : null;
+            if (decor == null) return "";
+            Set<String> lines = new LinkedHashSet<>();
+            int[] totalChars = {0};
+            collectVisibleText(decor, lines, totalChars);
+            StringBuilder sb = new StringBuilder();
+            for (String line : lines) {
+                if (sb.length() > 0) sb.append(" · ");
+                sb.append(line);
+            }
+            return sb.toString();
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    private static void collectVisibleText(View v, Set<String> out, int[] totalChars) {
+        if (v == null || totalChars[0] >= 1500 || v.getVisibility() != View.VISIBLE) return;
+        if ("morphe-sort-overlay".equals(v.getTag())) return;
+        if (v instanceof TextView) {
+            CharSequence cs = ((TextView) v).getText();
+            addDetailLine(cs, out, totalChars);
+        } else {
+            CharSequence cd = v.getContentDescription();
+            if (cd != null && cd.length() >= 10) addDetailLine(cd, out, totalChars);
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup vg = (ViewGroup) v;
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                if (totalChars[0] >= 1500) break;
+                collectVisibleText(vg.getChildAt(i), out, totalChars);
+            }
+        }
+    }
+
+    private static void addDetailLine(CharSequence cs, Set<String> out, int[] totalChars) {
+        if (cs == null) return;
+        String s = cs.toString().replaceAll("\\s+", " ").trim();
+        if (s.length() < 4 || s.length() > 240) return;
+        if (out.add(s)) totalChars[0] += s.length() + 3;
     }
 
     private static Product mergeProduct(Product primary, Product fallback) {

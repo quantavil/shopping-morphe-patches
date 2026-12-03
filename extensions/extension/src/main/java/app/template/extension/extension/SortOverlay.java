@@ -342,7 +342,7 @@ final class SortOverlay {
                         longPressed = true;
                         fab.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                         hideMenu.run();
-                        PdpToolsSheet.show(activity, ProductPage.current(), null, null);
+                        PdpToolsSheet.show(activity, ProductPage.current(), null, null, null);
                     }
                 }
             };

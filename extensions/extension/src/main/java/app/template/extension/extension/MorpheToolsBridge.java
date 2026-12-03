@@ -78,7 +78,8 @@ final class MorpheToolsBridge {
     }
 
     @JavascriptInterface
-    public void openPdpTools(final String url, final String productJson, final String rankSummary) {
+    public void openPdpTools(final String url, final String productJson,
+                             final String rankSummary, final String details) {
         webView.post(new Runnable() {
             @Override public void run() {
                 Activity a = activityOf(webView.getContext());
@@ -89,7 +90,7 @@ final class MorpheToolsBridge {
                         p = SavedStore.productFromJson(new JSONObject(productJson));
                     } catch (Throwable ignored) {}
                 }
-                PdpToolsSheet.show(a, url, p, rankSummary);
+                PdpToolsSheet.show(a, url, p, rankSummary, details);
             }
         });
     }

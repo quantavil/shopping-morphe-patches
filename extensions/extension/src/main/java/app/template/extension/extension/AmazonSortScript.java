@@ -692,13 +692,25 @@ final class AmazonSortScript {
       var found = store.get(id);
       var prod = found ? { id: found.id, title: found.title, price: found.price, rating: found.r, count: found.n, url: found.url, imageUrl: found.img }
         : { id: id, title: title || 'Product', price: -1, rating: -1, count: -1, url: url, imageUrl: '' };
+      if (prod.price <= 0) {
+        var pe = document.querySelector('#corePrice_feature_div .a-price-whole, .a-price .a-offscreen');
+        if (pe) {
+          var pv = parseFloat((pe.textContent || '').replace(/[^0-9.]/g, ''));
+          if (pv > 0) prod.price = pv;
+        }
+      }
+      var details = [];
+      document.querySelectorAll('#feature-bullets li, #productFactsDesktopExpander li, #productDetails_techSpec_section_1 tr, #detailBullets_feature_div li, #poExpander tr, #productDescription').forEach(function (el) {
+        var t = (el.textContent || '').replace(/\\s+/g, ' ').trim();
+        if (t.length >= 4 && details.join(' · ').length < 1500) details.push(t);
+      });
       var rankSummary = '';
       if (store.size > 0 && found) {
         var ordered = ranked();
         var pos = ordered.findIndex(function (x) { return x.id === id; });
         if (pos >= 0) rankSummary = '#' + (pos + 1) + ' of ' + ordered.length + ' in search';
       }
-      window.MorpheTools.openPdpTools(url, JSON.stringify(prod), rankSummary);
+      window.MorpheTools.openPdpTools(url, JSON.stringify(prod), rankSummary, details.join(' · ').slice(0, 1500));
       return;
     }
     openMenu();

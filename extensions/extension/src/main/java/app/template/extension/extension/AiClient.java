@@ -334,8 +334,8 @@ final class AiClient {
         return sb.toString();
     }
 
-    static String buildPdpPrompt(Product target, List<Product> peers, String userQuery,
-                                 AiSettings.ResponseMode mode, int medianCount) {
+    static String buildPdpPrompt(Product target, String pageDetails, List<Product> peers,
+                                 String userQuery, AiSettings.ResponseMode mode, int medianCount) {
         StringBuilder sb = new StringBuilder();
         sb.append("Current product:\n");
         if (target != null) {
@@ -345,8 +345,13 @@ final class AiClient {
             if (target.hasCount()) sb.append(" (").append(target.count).append(" reviews)");
             if (target.url != null) sb.append("\n- URL: ").append(target.url);
         }
+        if (pageDetails != null && !pageDetails.trim().isEmpty()) {
+            String trimmed = pageDetails.trim();
+            if (trimmed.length() > 1500) trimmed = trimmed.substring(0, 1500);
+            sb.append("\n\nOn-page specs, highlights & description:\n").append(trimmed);
+        }
         if (medianCount > 0) {
-            sb.append("\nSearch category median reviews: ").append(medianCount);
+            sb.append("\n\nSearch category median reviews: ").append(medianCount);
         }
         if (peers != null && !peers.isEmpty()) {
             sb.append("\n\nTop alternatives in this search:\n");
