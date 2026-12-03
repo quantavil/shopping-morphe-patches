@@ -1,3 +1,14 @@
+## [1.4.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.3.0...v1.4.0) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* fill bookmark icon when saved and place FAB at bottom-right by default ([00f40ec](https://github.com/quantavil/shopping-morphe-patches/commit/00f40ece9d80a3d1b197b32ed721de8ef346cef9))
+
+### ✨ New Features
+
+* include on-page PDP specs and description in AI verdict context ([8c7bde0](https://github.com/quantavil/shopping-morphe-patches/commit/8c7bde060f344c9f2cdf7aaeaedd36c67711e885))
+* switch AI mode to full-screen chat with clickable picks and best bang for buck ([041ce01](https://github.com/quantavil/shopping-morphe-patches/commit/041ce0169fe04695e5b3e38aa6cd62d499c896cf))
+
 ## [1.3.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.2.1...v1.3.0) (2026-12-03)
 
 ### ✨ New Features
