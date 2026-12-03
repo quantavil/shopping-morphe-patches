@@ -34,9 +34,11 @@ Amazon Shopping (global) is not supported. All four apps ship as split APKs: pat
 - **Sort by rating count:** *Most rated*, *Top rated*, and *Best rated* (Bayesian average, so 5.0 from three ratings doesn't beat 4.5 from twenty thousand). Unrated products go last.
 - **4★+ filter:** hides items rated below 4.0 while keeping unrated ones.
 - **Hide ads:** removes sponsored products and ad widgets.
-- **Ranked list:** one sheet holding every product seen across pages with thumbnails, prices, ratings, and counts. Colour variants are merged.
-- **Price history:** a trend-line button on every Ranked row—and on the floating button inside product pages—opens the product in [Price History](https://pricehistoryapp.com/).
-- **Floating button:** draggable, remembers its position, adapts to each app's brand colour and light/dark theme, and has a coloured ring so it stays visible on white pages.
+- **Ranked list:** one sheet holding every product seen across pages with thumbnails, prices, ratings, counts, and a dustbin clear button. Colour variants are merged.
+- **Saved list:** bookmark products from any Ranked row or product page into a persistent cross-session shortlist.
+- **BYOK AI shopping assistant:** bring your own **Google Gemini** or **OpenRouter** API key in **Settings** (fetches live available models). Ask questions in a full-screen AI chat with clickable product picks (`Best bang for buck`, `Most reliable`, `Compare top 3`), category-median review baselines, and on-page PDP specs/description context.
+- **Product Tools card & Price history:** tap the trend-line floating button (or any row's trend icon) to open [Price History](https://pricehistoryapp.com/), or hold the button on a product page for `Open Price History ↗`, `Save item`, `Clean link`, search rank vs category median, and `✦ AI Verdict`.
+- **Floating button:** sits at the bottom-right by default, is draggable, remembers its position, and adapts to each app's brand colour and light/dark theme.
 - **Block analytics** (Flipkart, Myntra, Meesho): disables Firebase Analytics, Crashlytics, Performance, AppsFlyer, and Facebook App Events.
 - **Install alongside original:** builds a separate copy (`<App> Morphe`) so your original app and data stay untouched.
 
@@ -44,21 +46,23 @@ Amazon Shopping (global) is not supported. All four apps ship as split APKs: pat
 
 ### The floating button
 
-On listing screens, a round sort button sits at the edge of the screen. Tap it for the menu:
+On listing screens, a round sort button sits at the bottom-right of the screen (drag anywhere to reposition). Tap it for the menu:
 
 | Row | What it does |
 |---|---|
-| **Sort · off / most / top / best rated** | Re-orders every page loaded after you tap (or live on Amazon). |
 | **4★+ only** | Hides products rated below 4.0. |
 | **Hide ads** | Drops sponsored cards and ad carousels. |
 | **Ranked list · N** | Opens the cross-page Ranked sheet. |
+| **Saved list · M** | Opens your persistent Saved shortlist. |
+| **Settings** | Configures your Gemini / OpenRouter API key, live-fetched model, and response style. |
 
-**On a product page, the button turns into a trend line.** Tap it to open that product's price history, or press and hold to open the sort menu instead. Back restores the sort button.
+**On a product page, the button turns into a trend line.** Tap it to open that product's price history, or press and hold to open the centered **Product Tools** card (`Open Price History ↗`, `Save item`, `Clean link`, search rank, and `✦ AI Verdict`). Back restores the listing button.
 
-### The Ranked sheet
+### The Ranked & Saved sheets
 
-Each page is sorted as it arrives, so a popular item on page 3 cannot jump above page 1 on its own. The Ranked sheet collects every organic product seen so far into one list and opens any row inside the app.
+Each page is sorted as it arrives, so a popular item on page 3 cannot jump above page 1 on its own. The Ranked sheet collects every organic product seen so far into one list, lets you bookmark items into **Saved**, and includes a bottom AI dock:
 
+- **AI Chat mode:** tapping a preset chip (such as **Best bang for buck**) or sending a prompt switches the sheet into a full-screen **✦ AI Chat** with `←` to return to the list and clickable product cards under each recommendation.
 - **Flipkart, Myntra, and Meesho:** keeps up to 3,000 products in memory across pages, resets after 20 minutes without a new listing, and closes with Back, dragging down, or tapping outside. While a sort is on, Meesho requests 100 items per page and Myntra requests 60.
 - **Amazon India:** collects products per search query, shows the top 300 rows, and can **Load 5 pages** directly using the page's own session. Close it with `✕`, dragging the header down, or tapping the dimmed backdrop.
 
