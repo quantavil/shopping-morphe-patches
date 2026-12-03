@@ -1,3 +1,10 @@
+## [1.3.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.2.1...v1.3.0) (2026-12-03)
+
+### ✨ New Features
+
+* add Saved list, BYOK AI assistant, Settings sheet, and PDP Product Tools ([b22839b](https://github.com/quantavil/shopping-morphe-patches/commit/b22839b16697219f9255ed1e863461103a4ce4ed))
+* product-page price-history button, outlined floating button, AGENTS.md ([f82abce](https://github.com/quantavil/shopping-morphe-patches/commit/f82abceee98bdee902197e62bad0c520141f3b05))
+
 ## [1.2.1](https://github.com/quantavil/shopping-morphe-patches/compare/v1.2.0...v1.2.1) (2026-12-03)
 
 ### 🐛 Bug Fixes
