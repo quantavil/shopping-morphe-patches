@@ -82,7 +82,7 @@ Morphe patches the unpatched app. Two ways to get it:
 
 ```bash
 # a) A specific version from the web
-apkeep -a com.flipkart.android@9.13 out/        # -> out/com.flipkart.android@9.13.xapk
+apkeep -a com.flipkart.android@9.16 out/        # -> out/com.flipkart.android@9.16.xapk
 
 # b) The copy installed on your phone (pull the base APK *and* every split)
 adb shell pm path com.myntra.android            # lists base.apk + split_*.apk
@@ -99,7 +99,7 @@ python3 - <<'EOF'
 import zipfile, json, os
 files = [('base','base.apk'), ('config.arm64_v8a','split_config.arm64_v8a.apk'), ('config.xhdpi','split_config.xhdpi.apk')]
 manifest = {"xapk_version": 2, "package_name": "com.myntra.android", "name": "Myntra",
-            "version_code": "80110582", "version_name": "4.2609.30",
+            "version_code": "80110602", "version_name": "4.2611.16",
             "split_apks": [{"file": f, "id": i} for i, f in files]}
 with zipfile.ZipFile('myntra.xapk', 'w', zipfile.ZIP_STORED) as z:
     z.writestr('manifest.json', json.dumps(manifest))

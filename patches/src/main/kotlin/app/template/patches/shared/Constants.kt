@@ -13,8 +13,6 @@ object Constants {
         apkFileType = ApkFileType.XAPK,
         targets = listOf(
             AppTarget(version = "32.20.2.300", versionCode = 1243262206),
-            AppTarget(version = "32.18.0.300", versionCode = 1243240206),
-            AppTarget(version = "32.16.2.300", versionCode = 1243222206),
         )
     )
 
@@ -25,8 +23,6 @@ object Constants {
         apkFileType = ApkFileType.XAPK,
         targets = listOf(
             AppTarget(version = "9.16", versionCode = 3251200),
-            AppTarget(version = "9.15", versionCode = 3240500),
-            AppTarget(version = "9.13", versionCode = 3220300),
         )
     )
 
@@ -37,8 +33,6 @@ object Constants {
         apkFileType = ApkFileType.XAPK,
         targets = listOf(
             AppTarget(version = "4.2611.16", versionCode = 80110602),
-            AppTarget(version = "4.2611.13", versionCode = 80110599),
-            AppTarget(version = "4.2609.30", versionCode = 80110582),
         )
     )
 
@@ -49,8 +43,6 @@ object Constants {
         apkFileType = ApkFileType.XAPK,
         targets = listOf(
             AppTarget(version = "30.2", versionCode = 886),
-            AppTarget(version = "29.6", versionCode = 870),
-            AppTarget(version = "29.5", versionCode = 868),
         )
     )
 }

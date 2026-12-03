@@ -67,12 +67,12 @@ The servers can't sort by rating count, so choosing one loads the app's default 
 
 ## Supported apps
 
-| | App | Package | Versions |
+| | App | Package | Version |
 |---|---|---|---|
-| <img src="assets/amazon.png" width="32" alt=""> | **Amazon India** | `in.amazon.mShop.android.shopping` | 32.20.2.300 · 32.18.0.300 · 32.16.2.300 |
-| <img src="assets/flipkart.png" width="32" alt=""> | **Flipkart** | `com.flipkart.android` | 9.16 · 9.15 · 9.13 |
-| <img src="assets/myntra.jpg" width="32" alt=""> | **Myntra** | `com.myntra.android` | 4.2611.16 · 4.2611.13 · 4.2609.30 |
-| <img src="assets/meesho.jpg" width="32" alt=""> | **Meesho** | `com.meesho.supply` | 30.2 · 29.6 · 29.5 |
+| <img src="assets/amazon.png" width="32" alt=""> | **Amazon India** | `in.amazon.mShop.android.shopping` | 32.20.2.300 |
+| <img src="assets/flipkart.png" width="32" alt=""> | **Flipkart** | `com.flipkart.android` | 9.16 |
+| <img src="assets/myntra.jpg" width="32" alt=""> | **Myntra** | `com.myntra.android` | 4.2611.16 |
+| <img src="assets/meesho.jpg" width="32" alt=""> | **Meesho** | `com.meesho.supply` | 30.2 |
 
 Amazon Shopping (the global app) is not supported. Original apps ship as split APKs: patch from an `.xapk`, or let Morphe Manager merge them.
 
