@@ -343,8 +343,8 @@ final class AmazonSortScript {
     node.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); fn(e); });
   }
 
-  // Stroked vector icons on a 24x24 viewBox, matching the native Drawable icons.
-  function svgIcon(pathData, color, size) {
+  // Stroked (and optionally filled) vector icons on a 24x24 viewBox, matching native Drawables.
+  function svgIcon(pathData, color, size, filled) {
     var NS = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
@@ -352,7 +352,7 @@ final class AmazonSortScript {
     svg.setAttribute('height', size);
     var line = document.createElementNS(NS, 'path');
     line.setAttribute('d', pathData);
-    line.setAttribute('fill', 'none');
+    line.setAttribute('fill', filled ? color : 'none');
     line.setAttribute('stroke', color);
     line.setAttribute('stroke-width', '2');
     line.setAttribute('stroke-linecap', 'round');
@@ -360,9 +360,9 @@ final class AmazonSortScript {
     svg.appendChild(line);
     return svg;
   }
-  function trendSvg(color, size) { return svgIcon('__TREND_SVG__', color, size); }
-  function trashSvg(color, size) { return svgIcon('__TRASH_SVG__', color, size); }
-  function bookmarkSvg(color, size) { return svgIcon('__BOOKMARK_SVG__', color, size); }
+  function trendSvg(color, size) { return svgIcon('__TREND_SVG__', color, size, false); }
+  function trashSvg(color, size) { return svgIcon('__TRASH_SVG__', color, size, false); }
+  function bookmarkSvg(color, size, filled) { return svgIcon('__BOOKMARK_SVG__', color, size, !!filled); }
 
   // '/dp/<ASIN>' when the page is a product page, else null.
   function productPath() {
@@ -421,7 +421,7 @@ final class AmazonSortScript {
     if (!f) return;
     var w = window.innerWidth, h = window.innerHeight, p = loadPos(), x, y;
     if (p) { x = p.x * Math.max(1, w - FAB_SIZE); y = p.y * Math.max(1, h - FAB_SIZE); }
-    else { x = w - FAB_SIZE - EDGE; y = h - FAB_SIZE - 150; }
+    else { x = w - FAB_SIZE - EDGE; y = h - FAB_SIZE - 76; }
     f.style.left = Math.max(0, Math.min(w - FAB_SIZE, x)) + 'px';
     f.style.top = Math.max(0, Math.min(h - FAB_SIZE, y)) + 'px';
   }
@@ -750,7 +750,7 @@ final class AmazonSortScript {
     var saved = !!(window.MorpheTools && window.MorpheTools.isSaved && window.MorpheTools.isSaved(p.id));
     var saveBtn = el('span', 'flex:none;margin-left:8px;width:38px;height:38px;border-radius:19px;display:flex;'
       + 'align-items:center;justify-content:center;background:' + c.chip + ';opacity:' + (saved ? '1' : '0.65'));
-    saveBtn.appendChild(bookmarkSvg(saved ? c.accent : c.subtle, 18));
+    saveBtn.appendChild(bookmarkSvg(saved ? c.accent : c.subtle, 18, saved));
     saveBtn.setAttribute('role', 'button');
     saveBtn.setAttribute('aria-label', 'Save item');
     tap(saveBtn, function () {
@@ -760,7 +760,7 @@ final class AmazonSortScript {
         toast(added ? 'Saved to shortlist' : 'Removed from Saved');
         saveBtn.style.opacity = added ? '1' : '0.65';
         saveBtn.innerHTML = '';
-        saveBtn.appendChild(bookmarkSvg(added ? c.accent : c.subtle, 18));
+        saveBtn.appendChild(bookmarkSvg(added ? c.accent : c.subtle, 18, added));
       }
     });
     a.appendChild(saveBtn);

@@ -493,7 +493,7 @@ final class RankedPanel {
             h.variants.setLayoutParams(varLp);
             h.save.setTag(p);
             boolean isSaved = SavedStore.contains(activity, p.id);
-            h.save.setImageDrawable(new BookmarkIcon(isSaved ? theme.accent : theme.subtle));
+            h.save.setImageDrawable(new BookmarkIcon(isSaved ? theme.accent : theme.subtle, isSaved));
             h.save.setAlpha(isSaved ? 1f : 0.65f);
             h.history.setTag(p.url);
             h.history.setVisibility(PriceHistory.supports(p.url) ? View.VISIBLE : View.GONE);

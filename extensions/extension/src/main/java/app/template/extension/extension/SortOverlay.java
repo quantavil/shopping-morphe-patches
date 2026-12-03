@@ -552,10 +552,10 @@ final class SortOverlay {
         return new int[]{l, t, r, b};
     }
 
-    /** Where the button goes by default: the right edge, above the app's bottom bar. */
+    /** Where the button goes by default: bottom-right corner, above the app's bottom bar. */
     private static float[] defaultPosition(Activity activity, ViewGroup root, View fab, int[] ins) {
         float x = root.getWidth() - ins[2] - fab.getLayoutParams().width - dp(activity, EDGE_DP);
-        float y = root.getHeight() - ins[3] - fab.getLayoutParams().height - dp(activity, 150);
+        float y = root.getHeight() - ins[3] - fab.getLayoutParams().height - dp(activity, 72);
         return new float[]{x, y};
     }
 

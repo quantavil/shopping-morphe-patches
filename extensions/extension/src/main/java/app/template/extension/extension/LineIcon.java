@@ -25,6 +25,16 @@ abstract class LineIcon extends Drawable {
         path.lineTo(x2, y2);
     }
 
+    final void polygon(boolean filled, float... xy) {
+        if (xy == null || xy.length < 4) return;
+        paint.setStyle(filled ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
+        path.moveTo(xy[0], xy[1]);
+        for (int i = 2; i + 1 < xy.length; i += 2) {
+            path.lineTo(xy[i], xy[i + 1]);
+        }
+        path.close();
+    }
+
     @Override public final void draw(Canvas canvas) {
         int save = canvas.save();
         float scale = Math.min(getBounds().width(), getBounds().height()) / 24f;
