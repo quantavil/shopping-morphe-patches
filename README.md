@@ -27,6 +27,7 @@ None of these apps can sort by *how many* people rated a product. Amazon's "Avg.
 - **Hide ads**: sponsored products and ad widgets are removed.
 - **Ranked list**: one bottom sheet with every product from every page you loaded, with thumbnail, price, rating and rating count. Colour variants of the same style are merged into one row.
 - **In the app's own Sort menu**: *Most rated* and *Top rated* appear next to "Price - low to high".
+- **Price history**: a 📈 button on every Ranked row opens that product in the [Price History](https://pricehistoryapp.com/) app, with its price chart. Works for all four apps.
 - **Block analytics and tracking** (separate patch, Flipkart, Myntra and Meesho): switches off the Firebase Analytics, Crashlytics, Performance, AppsFlyer and Facebook App Events SDKs.
 - **Install alongside original**: the patched app is a separate copy (`<App> Morphe`), so your original app and its data stay untouched.
 
@@ -54,6 +55,15 @@ Each page is sorted as it arrives, so on its own a well-rated item on page 3 can
 - **Flipkart, Myntra and Meesho** hold the pages *you scroll to*: their next-page requests carry private cursors that can't be replayed safely. To make each page's sort cover more, Meesho asks for 100 items per page and Myntra for 60 while a sort is on.
 
 The numbers are each app's own; the list is not a verdict on the product.
+
+### Price history
+
+Each Ranked row has a 📈 button. It shares the product link to the **Price History** Android app (`in.pricehistory.app`), which shows the price chart, and its price-drop tracking.
+
+- Without that app installed, the link is copied, the site's page for the store opens (Meesho: the home page), and you paste it into the box.
+- On a product page (outside the Ranked sheet) use the app's own **Share** button and pick Price History.
+- Price History has no public link format that takes a product, and its site checks requests with a signed header, so the patch hands the link over the app's share target instead of calling the site.
+- On Amazon the button works from the second page you open after the patch loads; on the first, it copies the link.
 
 ### In each app's Sort menu
 
@@ -112,7 +122,7 @@ The patches hook each app at the point where a listing arrives, and ship a small
 | **Myntra** | The layout engine and the other places Myntra gives listing JSON to React Native are rewritten: `PRODUCT_TILE` / `PRODUCT_TILE_V2` tiles are sorted by `ratingInfo.count` and tiles with an `adLabel` are removed. |
 | **Meesho** | The body at the top of Retrofit's `MoshiResponseBodyConverter.convert` is rewritten: `catalogs[]` / `products[]` are sorted by `catalog_reviews_summary.rating_count` and ad catalogs are removed. |
 
-Flipkart, Myntra and Meesho also feed every page that goes by into `RankedStore` (in memory, de-duplicated, bounded) whether or not a toggle is on, so the Ranked sheet is already filled when you open it. The overlay (`SortOverlay`, `RankedPanel`, `OverlayTheme`, `ImageLoader`) is built in code and shared by those three; the ordering rules live in `Ranker`.
+Flipkart, Myntra and Meesho also feed every page that goes by into `RankedStore` (in memory, de-duplicated, bounded) whether or not a toggle is on, so the Ranked sheet is already filled when you open it. The overlay (`SortOverlay`, `RankedPanel`, `OverlayTheme`, `ImageLoader`, `PriceHistory`) is built in code and shared by those three; the ordering rules live in `Ranker`.
 
 ## Tested on
 
@@ -124,6 +134,7 @@ Known rough edges:
 - The button can stay on a product page for up to three minutes after a listing.
 - The sheet keeps products from earlier pages, home feed included, until you clear it.
 - On Amazon, *Hide ads*, *4★+* and *Load 5 more pages* were not re-checked in 1.0.0.
+- The 📈 button was checked on a device in Myntra only; Flipkart, Meesho and Amazon use the same code but Price History's handling of their links was not confirmed.
 
 ## Build
 

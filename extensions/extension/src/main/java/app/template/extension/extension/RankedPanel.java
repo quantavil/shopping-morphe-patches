@@ -322,7 +322,7 @@ final class RankedPanel {
         @Override public long getItemId(int position) { return position; }
 
         private static final class Holder {
-            TextView rank, title, price, rating, count, variants;
+            TextView rank, title, price, rating, count, variants, history;
             ImageView thumb;
         }
 
@@ -349,6 +349,13 @@ final class RankedPanel {
             h.count.setText(count.isEmpty() && !p.hasRating() ? "no rating shown" : count);
             h.variants.setText(variantText(item.variants));
             h.variants.setVisibility(item.variants > 0 ? View.VISIBLE : View.GONE);
+            final String link = p.url;
+            h.history.setVisibility(PriceHistory.supports(link) ? View.VISIBLE : View.GONE);
+            h.history.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    PriceHistory.open(activity, link);
+                }
+            });
             ImageLoader.load(h.thumb, p.imageUrl, dp(activity, THUMB_W_DP) * 2, dp(activity, THUMB_H_DP) * 2);
             return row;
         }
@@ -404,6 +411,18 @@ final class RankedPanel {
             mlp.topMargin = dp(activity, 6);
             col.addView(meta, mlp);
             row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            // Price history of this product, in the Price History app (or its site).
+            h.history = text(activity, 18, false, theme.accent);
+            h.history.setText("📈");
+            h.history.setContentDescription("Price history");
+            h.history.setGravity(Gravity.CENTER);
+            h.history.setClickable(true);
+            h.history.setFocusable(false);
+            h.history.setBackground(round(dp(activity, 20), theme.chip));
+            LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(activity, 44), dp(activity, 44));
+            hlp.leftMargin = dp(activity, 8);
+            row.addView(h.history, hlp);
             return row;
         }
     }

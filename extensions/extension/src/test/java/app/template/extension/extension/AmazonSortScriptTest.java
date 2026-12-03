@@ -45,6 +45,15 @@ public class AmazonSortScriptTest {
     }
 
     @Test
+    public void everyRankedRowHasAPriceHistoryButton() {
+        assertTrue(JS.contains("function priceHistory("));
+        assertTrue(JS.contains("window.MorpheHistory.open(url)"));
+        assertTrue(JS.contains("'aria-label', 'Price history'"));
+        // the button must not open the product: the row's link is cancelled by tap()
+        assertTrue(JS.contains("tap(hist, function () { priceHistory(p.url); })"));
+    }
+
+    @Test
     public void offersBothModesTheFilterAndCrossPageLoading() {
         assertTrue(JS.contains("'count'") && JS.contains("'rating'"));
         assertTrue(JS.contains("MIN_RATING = 4"));

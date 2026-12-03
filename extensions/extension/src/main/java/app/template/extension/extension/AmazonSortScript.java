@@ -20,7 +20,8 @@ package app.template.extension.extension;
  *   <li>"Ranked (N)" opens a list of every product seen so far, across pages, in
  *       either order; "Load 5 more pages" fetches the following result pages with
  *       the page's own session (same origin) and adds them, so the ranking is not
- *       limited to what has been scrolled. Each row opens the product.</li>
+ *       limited to what has been scrolled. Each row opens the product, and its chart button
+ *       opens the product's price history in Price History.</li>
  *   <li>The toggles are remembered, so the next search is sorted / cleaned as
  *       soon as it renders.</li>
  * </ul>
@@ -576,6 +577,23 @@ final class AmazonSortScript {
     return b;
   }
 
+  // Price history of a product, through the Price History app. The Java bridge reaches pages loaded
+  // after it was added; on the first page there is none, so the link is copied for pasting instead.
+  function priceHistory(path) {
+    var url;
+    try { url = new URL(path, location.href).href; } catch (e) { return; }
+    if (window.MorpheHistory && window.MorpheHistory.open) { window.MorpheHistory.open(url); return; }
+    try {
+      var box = el('textarea', 'position:fixed;left:-9999px;opacity:0');
+      box.value = url;
+      document.body.appendChild(box);
+      box.select();
+      document.execCommand('copy');
+      box.remove();
+      toast('Link copied. Paste it in Price History.');
+    } catch (e) { toast('Price history is not available here.'); }
+  }
+
   function rowEl(c, item, i) {
     var p = item.p;
     var a = el('a', 'display:flex;align-items:center;padding:10px 16px 10px 12px;text-decoration:none;'
@@ -601,6 +619,12 @@ final class AmazonSortScript {
       '+' + item.variants + (item.variants === 1 ? ' colour' : ' colours')));
     col.appendChild(meta);
     a.appendChild(col);
+    var hist = el('span', 'flex:none;margin-left:8px;width:44px;height:44px;border-radius:22px;display:flex;'
+      + 'align-items:center;justify-content:center;font-size:18px;background:' + c.chip, '\uD83D\uDCC8');
+    hist.setAttribute('role', 'button');
+    hist.setAttribute('aria-label', 'Price history');
+    tap(hist, function () { priceHistory(p.url); });
+    a.appendChild(hist);
     return a;
   }
 

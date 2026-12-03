@@ -51,6 +51,8 @@ public final class SortByRatingsHelper {
         if (webView == null) return;
         if (url != null && !url.toLowerCase().contains("amazon.")) return;
         try {
+            // Takes effect from the next page load; the script copes without it on this one.
+            webView.addJavascriptInterface(new PriceHistory.Bridge(webView), "MorpheHistory");
             webView.evaluateJavascript(AmazonSortScript.JS, null);
         } catch (Throwable t) {
             Log.d(TAG, "amazon inject failed: " + t);
