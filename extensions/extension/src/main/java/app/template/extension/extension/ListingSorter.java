@@ -104,8 +104,9 @@ final class ListingSorter {
                         } catch (Exception ignored) {
                             // keep the original list
                         }
-                        child = rewritten;
                     }
+                    // Do not descend into matched product lists.
+                    continue;
                 }
                 rewrite(child, keys, rules, stats, depth + 1);
             }
@@ -139,7 +140,7 @@ final class ListingSorter {
             }
             isProductSlot[i] = true;
             int count = rules.ratingCount(item);
-            double rating = rules.rating(item);
+            double rating = normalizeRating(rules.rating(item));
             // Remember it for the ranked list, whatever the toggles say.
             if (stats.record) RankedStore.add(rules.describe(item), now);
             if (minFour && Ranker.belowMin(rating)) {
@@ -211,11 +212,29 @@ final class ListingSorter {
         return -1;
     }
 
-    /** The first non-empty string stored under any of {@code keys}, or "". */
+    /** Best-effort {@code obj.put(key, value)} for JSON rewriting helpers. */
+    static void put(JSONObject obj, String key, Object value) {
+        if (obj == null) return;
+        try {
+            obj.put(key, value);
+        } catch (Exception ignored) {
+            // keys are constants
+        }
+    }
+
+    /** Clamps average ratings to (0, 5]; anything else is unknown (-1). */
+    static double normalizeRating(double rating) {
+        return rating > 0 && rating <= 5 ? rating : -1;
+    }
+
+    /** The first non-empty primitive string stored under any of {@code keys}, or "". */
     static String firstString(JSONObject obj, String... keys) {
         if (obj == null) return "";
         for (String key : keys) {
-            String v = obj.optString(key, "").trim();
+            Object raw = obj.opt(key);
+            if (raw == null || raw == JSONObject.NULL
+                || raw instanceof JSONObject || raw instanceof JSONArray) continue;
+            String v = String.valueOf(raw).trim();
             if (!v.isEmpty() && !"null".equals(v)) return v;
         }
         return "";
@@ -299,6 +318,10 @@ final class ListingSorter {
             || path.contains("myntassets.com") || path.contains("flixcart.com");
     }
 
+    private static final java.util.regex.Pattern PH_HEIGHT = java.util.regex.Pattern.compile("\\(\\$(?i:height)\\)|\\{@?(?i:height)\\}");
+    private static final java.util.regex.Pattern PH_WIDTH = java.util.regex.Pattern.compile("\\(\\$(?i:width)\\)|\\{@?(?i:width)\\}");
+    private static final java.util.regex.Pattern PH_OTHER = java.util.regex.Pattern.compile("\\(\\$\\w+\\)|\\{@?\\w+\\}");
+
     /**
      * Makes a listing's image link loadable: https, and with the size placeholders the
      * sites leave in ({@code ($width)}, {@code {@width}}, {@code {width}}) filled in
@@ -310,13 +333,13 @@ final class ListingSorter {
         if (u.startsWith("//")) u = "https:" + u;
         if (u.startsWith("http://")) u = "https://" + u.substring(7);
         if (u.indexOf('(') < 0 && u.indexOf('{') < 0) return u; // nothing to fill in
-        u = u.replaceAll("\\(\\$(?i:height)\\)", "320").replaceAll("\\(\\$(?i:width)\\)", "240")
-            .replaceAll("\\{@?(?i:height)\\}", "320").replaceAll("\\{@?(?i:width)\\}", "240")
-            .replaceAll("\\(\\$\\w+\\)", "70").replaceAll("\\{@?\\w+\\}", "70");
+        u = PH_HEIGHT.matcher(u).replaceAll("320");
+        u = PH_WIDTH.matcher(u).replaceAll("240");
+        u = PH_OTHER.matcher(u).replaceAll("70");
         return u;
     }
 
-    /** Parses "4.7K+", "| 1.1L", "12,345 ratings" into a number, or -1. */
+    /** Parses "4.7K+", "| 1.1L", "1.2Cr", "12,345 ratings" into a number, or -1. */
     static int parseCountText(String text) {
         if (text == null) return -1;
         String t = text.trim();
@@ -341,12 +364,16 @@ final class ListingSorter {
         } catch (NumberFormatException e) {
             return -1;
         }
-        String rest = t.substring(end).trim().toLowerCase();
-        if (rest.startsWith("k")) value *= 1_000;
-        else if (rest.startsWith("m")) value *= 1_000_000;
-        else if (rest.startsWith("l")) value *= 100_000;
-        else if (rest.startsWith("cr")) value *= 10_000_000;
+        String rest = t.substring(end).trim().toLowerCase(java.util.Locale.ROOT);
+        if (rest.startsWith("cr") && unitEnd(rest, 2)) value *= 10_000_000;
+        else if (rest.startsWith("k") && unitEnd(rest, 1)) value *= 1_000;
+        else if (rest.startsWith("m") && unitEnd(rest, 1)) value *= 1_000_000;
+        else if (rest.startsWith("l") && unitEnd(rest, 1)) value *= 100_000;
         if (value <= 0) return -1;
-        return (int) Math.min(Integer.MAX_VALUE, value);
+        return (int) Math.min(Integer.MAX_VALUE, Math.round(value));
+    }
+
+    private static boolean unitEnd(String s, int len) {
+        return s.length() == len || !Character.isLetter(s.charAt(len));
     }
 }

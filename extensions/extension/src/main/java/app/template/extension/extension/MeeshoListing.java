@@ -23,7 +23,7 @@ final class MeeshoListing {
     private static final ListingSorter.Rules RULES = new ListingSorter.Rules() {
         @Override
         public boolean isProduct(JSONObject item) {
-            return item.has("catalog_reviews_summary") || item.has("ad")
+            return item.has("catalog_reviews_summary") || item.has("ad") || item.has("isAdProduct")
                 || (item.has("catalog_id") && item.has("name"));
         }
 
@@ -43,7 +43,7 @@ final class MeeshoListing {
             // The average's field name is not confirmed on every feed: accept the usual ones.
             for (String key : new String[]{"average_rating", "avg_rating", "rating", "average"}) {
                 double d = ListingSorter.toDouble(summary.opt(key));
-                if (d > 0) return d;
+                if (d > 0 && d <= 5) return d;
             }
             return -1;
         }
@@ -56,7 +56,9 @@ final class MeeshoListing {
             // base-36 of the catalog's hero product id (hero_pid) — NOT of the catalog id
             // (verified: /p/99ecyr == hero_pid 559982115 of catalog 197079887).
             String code = id;
-            long hero = (long) ListingSorter.toDouble(item.opt("hero_pid"));
+            long hero = item.optLong("hero_pid", 0);
+            if (hero <= 0) hero = (long) ListingSorter.toDouble(item.opt("hero_pid"));
+            if (hero <= 0) hero = item.optLong("product_id", 0);
             if (hero > 0) code = Long.toString(hero, 36);
             return new Product(id, ListingSorter.firstString(item, "name", "title"),
                 ListingSorter.firstNumber(item, "min_catalog_price", "price", "min_product_price"),
@@ -72,15 +74,35 @@ final class MeeshoListing {
         }
     };
 
+    private static boolean isNonListingFeed(JSONObject root) {
+        return isNonListingName(root.optString("catalogFeedType", ""))
+            || isNonListingName(root.optString("feed_name", ""));
+    }
+
+    private static boolean isNonListingName(String raw) {
+        if (raw == null || raw.isEmpty()) return false;
+        String name = raw.toLowerCase(java.util.Locale.ROOT);
+        return name.equals("for_you") || name.equals("recently_viewed")
+            || name.contains("recommendation") || name.contains("similar");
+    }
+
     static String process(String json) {
         if (json == null || json.length() < 64) return json;
-        ProductPage.onMeeshoResponse(json);
-        if (json.indexOf("\"catalogs\"") < 0 && json.indexOf("\"products\"") < 0) return json;
         Diag.dump("meesho", json);
-        if (json.indexOf("\"catalog_reviews_summary\"") < 0 && json.indexOf("\"ad\"") < 0) return json;
-        SortState.noteListing();
+        if (ProductPage.onMeeshoResponse(json)) return json;
+        if (json.indexOf("\"catalogs\"") < 0 && json.indexOf("\"products\"") < 0) return json;
+        if (json.indexOf("\"catalog_reviews_summary\"") < 0
+            && json.indexOf("\"ad\"") < 0
+            && json.indexOf("\"isAdProduct\"") < 0) {
+            return json;
+        }
         try {
             JSONObject root = new JSONObject(json);
+            // Home ("for_you") and PDP recommendations ("similar_products" / "recently_viewed")
+            // must not show the listing FAB, pollute RankedStore, or clear PDP product mode.
+            if (isNonListingFeed(root)) return json;
+            ProductPage.clear();
+            SortState.noteListing();
             ListingSorter.Stats stats = new ListingSorter.Stats();
             ListingSorter.rewrite(root, LIST_KEYS, RULES, stats, 0);
             if (!stats.changed()) return json;

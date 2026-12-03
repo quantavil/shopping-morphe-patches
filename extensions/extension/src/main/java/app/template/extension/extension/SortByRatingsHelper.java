@@ -36,8 +36,6 @@ public final class SortByRatingsHelper {
 
     private static final String TAG = "MorpheSort";
     private static final int MEESHO_SORT_PAGE_SIZE = 100;
-    private static int sNetworkCalls = 0;
-    private static int sAdsRemoved = 0;
 
     /**
      * Injects the Amazon sort / hide-ads UI. Called on every page load and
@@ -53,6 +51,7 @@ public final class SortByRatingsHelper {
         try {
             // Takes effect from the next page load; the script copes without it on this one.
             webView.addJavascriptInterface(new PriceHistory.Bridge(webView), "MorpheHistory");
+            webView.addJavascriptInterface(new MorpheToolsBridge(webView), "MorpheTools");
             webView.evaluateJavascript(AmazonSortScript.JS, null);
         } catch (Throwable t) {
             Log.d(TAG, "amazon inject failed: " + t);
@@ -185,14 +184,14 @@ public final class SortByRatingsHelper {
         boolean atlas = (json.indexOf("\"horizontalListData_0\"") >= 0
             || json.indexOf("\"gridData_0\"") >= 0)
             && json.indexOf("\"ratingData_0\"") >= 0;
-        if (atlas) SortState.noteListing();
         if (atlas) {
+            SortState.noteListing();
             // Always read the feed (it feeds the ranked list); it is only rewritten
             // when a toggle asks for it.
-            sAdsRemoved = 0;
-            String rewritten = rewriteAtlasSlots(json);
+            int[] adsRemoved = new int[1];
+            String rewritten = rewriteAtlasSlots(json, adsRemoved);
             if (rewritten != null && rewritten != json) {
-                Log.d(TAG, "ATLAS feed rewritten: removed " + sAdsRemoved
+                Log.d(TAG, "ATLAS feed rewritten: removed " + adsRemoved[0]
                     + " ad card(s)");
                 json = rewritten;
             }
@@ -205,7 +204,6 @@ public final class SortByRatingsHelper {
         }
 
         // Legacy product map (RN NetworkCaller wrapper).
-        int call = ++sNetworkCalls;
         List<int[]> spans = findAllNamedObjectSpans(json, "product", 0, json.length());
         if (spans.isEmpty()) return json;
 
@@ -215,7 +213,7 @@ public final class SortByRatingsHelper {
         // offsets of the earlier ones.
         for (int i = spans.size() - 1; i >= 0; i--) {
             int[] span = spans.get(i);
-            MapResult r = processProductMapObject(json, span, call);
+            MapResult r = processProductMapObject(json, span);
             removed += r.removed;
             if (r.changed) {
                 json = json.substring(0, span[0]) + r.text + json.substring(span[1]);
@@ -224,7 +222,7 @@ public final class SortByRatingsHelper {
         }
 
         if (maps > 0) {
-            Log.d(TAG, "call#" + call + " REWROTE maps=" + maps
+            Log.d(TAG, "REWROTE maps=" + maps
                 + " spans=" + spans.size() + " adsRemoved=" + removed);
         }
         return json;
@@ -243,7 +241,7 @@ public final class SortByRatingsHelper {
         }
     }
 
-    private static MapResult processProductMapObject(String json, int[] span, int call) {
+    private static MapResult processProductMapObject(String json, int[] span) {
         int open = span[0];
         int close = span[1];
         String original = json.substring(open, close);
@@ -401,7 +399,7 @@ public final class SortByRatingsHelper {
      * sorted by rating count descending and ad cards are dropped.  Returns the
      * new JSON, or null when nothing changed / parsing failed.
      */
-    private static String rewriteAtlasSlots(String json) {
+    private static String rewriteAtlasSlots(String json, int[] adsRemoved) {
         List<int[]> spans = new ArrayList<>();
         collectArraySpans(json, "slots", 0, json.length(), spans, 0);
         if (spans.isEmpty()) return null;
@@ -410,7 +408,7 @@ public final class SortByRatingsHelper {
             int[] span = spans.get(i);
             try {
                 JSONArray slots = new JSONArray(json.substring(span[0], span[1]));
-                if (rewriteSlotsArray(slots)) {
+                if (rewriteSlotsArray(slots, adsRemoved)) {
                     json = json.substring(0, span[0]) + slots + json.substring(span[1]);
                     changed = true;
                 }
@@ -421,15 +419,17 @@ public final class SortByRatingsHelper {
         return changed ? json : null;
     }
 
-    private static boolean rewriteSlotsArray(JSONArray slots) {
+    private static boolean rewriteSlotsArray(JSONArray slots, int[] adsRemoved) {
         List<AtlasRow> rows = new ArrayList<>();
         for (int i = 0; i < slots.length(); i++) {
             JSONObject slot = slots.optJSONObject(i);
             if (slot == null) continue;
+            // Never collect or sort cards inside sponsored carousel/ad widgets.
+            if (isAdWidget(slot)) continue;
             AtlasRow row = toAtlasRow(slot, i);
             if (row != null) rows.add(row);
         }
-        if (rows.isEmpty()) return false;
+        if (rows.isEmpty() && !SortState.hideAds()) return false;
 
         boolean changed = false;
         // Group ALL product rows by view type (they may be interleaved with
@@ -445,7 +445,7 @@ public final class SortByRatingsHelper {
             group.add(row);
         }
         for (List<AtlasRow> group : groups.values()) {
-            if (rewriteRowGroup(group)) changed = true;
+            if (rewriteRowGroup(group, adsRemoved)) changed = true;
         }
 
         // Rebuild the slot list, dropping ad widgets (header badge "AD" /
@@ -534,11 +534,18 @@ public final class SortByRatingsHelper {
         if (holder == null) return null;
         JSONArray cards = holder.optJSONArray("value");
         if (cards == null || cards.length() == 0) return null;
-        JSONObject first = cards.optJSONObject(0);
-        JSONObject firstValue = first != null ? first.optJSONObject("value") : null;
-        if (firstValue == null) return null;
-        String type = cardViewType(firstValue);
-        if (!isProductRowType(type)) return null;
+        String type = "";
+        for (int i = 0; i < cards.length(); i++) {
+            JSONObject item = cards.optJSONObject(i);
+            JSONObject value = item != null ? item.optJSONObject("value") : null;
+            if (value == null) continue;
+            String t = cardViewType(value);
+            if (isProductRowType(t)) {
+                type = t;
+                break;
+            }
+        }
+        if (type.isEmpty()) return null;
         return new AtlasRow(slotIndex, holder, cards, type);
     }
 
@@ -551,7 +558,7 @@ public final class SortByRatingsHelper {
             || t.contains("search_feed_card");
     }
 
-    private static boolean rewriteRowGroup(List<AtlasRow> group) {
+    private static boolean rewriteRowGroup(List<AtlasRow> group, int[] adsRemoved) {
         List<AtlasCard> all = new ArrayList<>();
         List<Object> before = new ArrayList<>();
         final long now = System.currentTimeMillis();
@@ -562,22 +569,30 @@ public final class SortByRatingsHelper {
                 JSONObject card = item instanceof JSONObject
                     ? ((JSONObject) item).optJSONObject("value") : null;
                 if (card == null) {
-                    all.add(new AtlasCard(item, -1, -1, null, false));
+                    all.add(null);
                     continue;
                 }
-                all.add(new AtlasCard(item, cardRatingCount(card), cardRating(card),
-                    describeCard(card), isAdCard(card)));
+                double r = ListingSorter.normalizeRating(cardRating(card));
+                int n = cardRatingCount(card);
+                boolean ad = isAdCard(card);
+                Product p = ad ? null : describeCard(card, r, n);
+                all.add(new AtlasCard(item, n, r, p, ad));
             }
         }
-        if (all.size() < 2) return false;
+        if (all.isEmpty()) return false;
 
         final boolean dropAds = SortState.hideAds();
         final SortState.Mode mode = SortState.mode();
         final boolean minFour = SortState.minFour();
         List<AtlasCard> organic = new ArrayList<>();
         int filtered = 0;
+        int adCount = 0;
         for (AtlasCard card : all) {
-            if (card.ad) continue;
+            if (card == null) continue;
+            if (card.ad) {
+                adCount++;
+                continue;
+            }
             // Remember it for the ranked list, whatever the toggles say.
             RankedStore.add(card.product, now);
             if (minFour && Ranker.belowMin(card.rating)) {
@@ -586,12 +601,10 @@ public final class SortByRatingsHelper {
             }
             organic.add(card);
         }
-        int adCount = 0;
-        for (AtlasCard card : all) if (card.ad) adCount++;
-        boolean adsRemoved = dropAds && adCount > 0;
-        if (adsRemoved) sAdsRemoved += adCount;
+        boolean adsRemovedNow = dropAds && adCount > 0;
+        if (adsRemovedNow) adsRemoved[0] += adCount;
 
-        if (mode != SortState.Mode.OFF) {
+        if (mode != SortState.Mode.OFF && organic.size() >= 2) {
             Collections.sort(organic, new Comparator<AtlasCard>() {
                 @Override
                 public int compare(AtlasCard a, AtlasCard b) {
@@ -600,28 +613,30 @@ public final class SortByRatingsHelper {
             });
         }
 
-        // Dropped ads and filtered cards disappear; kept ads stay fixed in their
-        // original slot; the sorted organic cards fill the organic slots in order
-        // (slots left over after filtering collapse).
-        List<AtlasCard> kept = new ArrayList<>();
+        // Dropped ads and filtered cards disappear; kept ads and non-card placeholders stay fixed
+        // in their original slot; sorted organic cards fill the remaining organic slots in order.
+        List<Object> after = new ArrayList<>();
         int next = 0;
-        for (AtlasCard card : all) {
-            if (card.ad) {
-                if (!dropAds) kept.add(card);
+        for (int i = 0; i < all.size(); i++) {
+            AtlasCard card = all.get(i);
+            if (card == null) {
+                after.add(before.get(i));
+            } else if (card.ad) {
+                if (!dropAds) after.add(card.item);
             } else if (next < organic.size()) {
-                kept.add(organic.get(next++));
+                after.add(organic.get(next++).item);
             }
         }
 
-        List<Object> after = new ArrayList<>();
-        for (AtlasCard card : kept) after.add(card.item);
+        boolean orderChanged = !sameSequence(before, after);
+        if (!adsRemovedNow && filtered == 0 && !orderChanged) return false;
 
         // Redistribute keeping every row's original size.
         int p = 0;
         for (AtlasRow row : group) {
             JSONArray arr = new JSONArray();
-            for (int i = 0; i < row.originalLen && p < kept.size(); i++, p++) {
-                arr.put(kept.get(p).item);
+            for (int i = 0; i < row.originalLen && p < after.size(); i++, p++) {
+                arr.put(after.get(p));
             }
             row.newLen = arr.length();
             try {
@@ -632,8 +647,7 @@ public final class SortByRatingsHelper {
             }
         }
 
-        boolean orderChanged = !sameSequence(before, after);
-        return adsRemoved || filtered > 0 || orderChanged;
+        return true;
     }
 
     private static boolean sameSequence(List<Object> a, List<Object> b) {
@@ -668,9 +682,9 @@ public final class SortByRatingsHelper {
     /**
      * The card as the ranked list shows it. Flipkart's card templates keep their
      * texts under {@code label_N} entries, so the title is the first two plain
-     * labels and the price is the first one that starts with the rupee sign.
+     * labels and the price is the lowest positive plain rupee amount (excluding EMI text).
      */
-    private static Product describeCard(JSONObject card) {
+    private static Product describeCard(JSONObject card, double rating, int count) {
         JSONObject tracker = card.optJSONObject("trackerData_0");
         JSONObject tracking = tracker != null ? tracker.optJSONObject("tracking") : null;
         String pid = tracking != null ? tracking.optString("productId", "") : "";
@@ -682,6 +696,8 @@ public final class SortByRatingsHelper {
         int words = 0;
         for (String text : texts) {
             if (text.startsWith("\u20B9")) {
+                String lower = text.toLowerCase(java.util.Locale.ROOT);
+                if (lower.contains("/mo") || lower.contains("month") || lower.contains("emi")) continue;
                 // A card prints both the struck-through MRP and the selling price:
                 // the selling price is the lower of the rupee amounts.
                 double amount = ListingSorter.toDouble(text.substring(1));
@@ -694,7 +710,7 @@ public final class SortByRatingsHelper {
                 words++;
             }
         }
-        return new Product(pid, title, price, cardRating(card), cardRatingCount(card),
+        return new Product(pid, title, price, rating, count,
             "https://www.flipkart.com/product/p/item?pid=" + pid, cardImage(card));
     }
 
@@ -714,9 +730,12 @@ public final class SortByRatingsHelper {
         Iterator<String> keys = obj.keys();
         List<String> names = new ArrayList<>();
         while (keys.hasNext()) names.add(keys.next());
-        Collections.sort(names);
+        Collections.sort(names, new java.util.Comparator<String>() {
+            @Override public int compare(String a, String b) { return compareCardKeys(a, b); }
+        });
         for (String key : names) {
-            if (key.equals("action") || key.equals("properties") || key.startsWith("wishlist")) continue;
+            if (key.equals("action") || key.equals("properties")
+                || key.startsWith("wishlist") || key.startsWith("badge")) continue;
             JSONObject child = obj.optJSONObject(key);
             if (child == null) continue;
             if (key.startsWith("label")) {
@@ -727,6 +746,26 @@ public final class SortByRatingsHelper {
                 collectLabelTexts(child, out, depth + 1);
             }
         }
+    }
+
+    /** Visits primary text slot first and compares trailing numeric suffixes numerically (label_2 < label_10). */
+    private static int compareCardKeys(String a, String b) {
+        if (a.equals(b)) return 0;
+        if ("fk_electronics_grid_text_1".equals(a)) return -1;
+        if ("fk_electronics_grid_text_1".equals(b)) return 1;
+        int ia = trailingDigitsIndex(a), ib = trailingDigitsIndex(b);
+        if (ia > 0 && ib > 0 && a.substring(0, ia).equals(b.substring(0, ib))) {
+            try {
+                return Long.compare(Long.parseLong(a.substring(ia)), Long.parseLong(b.substring(ib)));
+            } catch (NumberFormatException ignored) {}
+        }
+        return a.compareTo(b);
+    }
+
+    private static int trailingDigitsIndex(String s) {
+        int i = s.length();
+        while (i > 0 && Character.isDigit(s.charAt(i - 1))) i--;
+        return i < s.length() ? i : -1;
     }
 
     /**
@@ -743,43 +782,10 @@ public final class SortByRatingsHelper {
             if (direct <= 0) direct = value.optInt("ratingCount", 0);
             if (direct > 0) return direct;
             String review = value.optString("reviewText", "");
-            int parsed = parseCountText(review);
+            int parsed = ListingSorter.parseCountText(review);
             if (parsed > 0) return parsed;
         }
-        return parseCountText(card.optString("reviewText", ""));
-    }
-
-    /** Parses "| 44.3K+", "44.3K", "1,234" into an integer, or -1. */
-    private static int parseCountText(String text) {
-        if (text == null) return -1;
-        String t = text.trim();
-        int bar = t.indexOf('|');
-        if (bar >= 0) t = t.substring(bar + 1).trim();
-        t = t.replace("+", "").replace(",", "").trim();
-        if (t.isEmpty()) return -1;
-        double mult = 1;
-        char last = Character.toLowerCase(t.charAt(t.length() - 1));
-        if (last == 'k') {
-            mult = 1000;
-            t = t.substring(0, t.length() - 1).trim();
-        } else if (last == 'm') {
-            mult = 1000000;
-            t = t.substring(0, t.length() - 1).trim();
-        } else if (last == 'l') {
-            mult = 100000;
-            t = t.substring(0, t.length() - 1).trim();
-        } else if (last == 'c') {
-            mult = 10000000;
-            t = t.substring(0, t.length() - 1).trim();
-        }
-        if (t.isEmpty()) return -1;
-        try {
-            double d = Double.parseDouble(t);
-            if (d <= 0) return -1;
-            return (int) Math.min(Integer.MAX_VALUE, d * mult);
-        } catch (Exception e) {
-            return -1;
-        }
+        return ListingSorter.parseCountText(card.optString("reviewText", ""));
     }
 
     /**

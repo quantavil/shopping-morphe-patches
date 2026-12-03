@@ -44,12 +44,13 @@ final class SortState {
     }
 
     private static final String PREFS = "morphe_sort";
-    private static final long LISTING_WINDOW_MS = 3 * 60 * 1000L;
+    static final long LISTING_WINDOW_MS = RankedStore.IDLE_RESET_MS;
 
     // null until loaded (or forced by a test)
     private static volatile Mode sMode;
     private static volatile Boolean sMinFour;
     private static volatile Boolean sAds;
+    private static volatile Boolean sChosenInMenu;
     private static volatile long sListingAt;
 
     static Mode mode() {
@@ -71,19 +72,43 @@ final class SortState {
         return Boolean.TRUE.equals(sAds);
     }
 
-    static void setMode(Mode mode) {
+    static synchronized void setMode(Mode mode) {
         sMode = mode;
         save("mode", mode.name());
     }
 
-    static void setMinFour(boolean on) {
+    static synchronized void setMinFour(boolean on) {
         sMinFour = on;
         save("minFour", on);
     }
 
-    static void setAds(boolean on) {
+    static synchronized void setAds(boolean on) {
         sAds = on;
         save("ads", on);
+    }
+
+    static boolean chosenInMenu() {
+        load();
+        return Boolean.TRUE.equals(sChosenInMenu);
+    }
+
+    static synchronized void setChosenInMenu(boolean on) {
+        sChosenInMenu = on;
+        save("chosenInMenu", on);
+    }
+
+    /** Shared sort-menu selection transition for Flipkart, Myntra, and Meesho. */
+    static void applyMenuSelection(String chosen, String mostKey, String topKey) {
+        if (mostKey.equals(chosen)) {
+            setChosenInMenu(true);
+            setMode(Mode.COUNT);
+        } else if (topKey.equals(chosen)) {
+            setChosenInMenu(true);
+            setMode(Mode.RATING);
+        } else if (chosenInMenu()) {
+            setChosenInMenu(false);
+            setMode(Mode.OFF);
+        }
     }
 
     /** Where the floating button was left: fractions of the screen's free width/height, or -1 for the default. */
@@ -120,10 +145,11 @@ final class SortState {
     }
 
     /** Unit tests: force the toggles without touching preferences. */
-    static void forTest(Mode mode, boolean minFour, boolean ads) {
+    static synchronized void forTest(Mode mode, boolean minFour, boolean ads) {
         sMode = mode;
         sMinFour = minFour;
         sAds = ads;
+        sChosenInMenu = false;
     }
 
     /** Unit tests (legacy shape): sort on means "most rated". */
@@ -132,7 +158,7 @@ final class SortState {
     }
 
     private static synchronized void load() {
-        if (sMode != null && sMinFour != null && sAds != null) return;
+        if (sMode != null && sMinFour != null && sAds != null && sChosenInMenu != null) return;
         SharedPreferences p = prefs();
         if (p == null) return;
         try {
@@ -144,6 +170,7 @@ final class SortState {
             }
             if (sMinFour == null) sMinFour = p.getBoolean("minFour", false);
             if (sAds == null) sAds = p.getBoolean("ads", false);
+            if (sChosenInMenu == null) sChosenInMenu = p.getBoolean("chosenInMenu", false);
         } catch (Throwable ignored) {
             // keep defaults (off)
         }

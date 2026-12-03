@@ -12,8 +12,8 @@ private const val PROCESS = "processMyntraResponse"
 @Suppress("unused")
 val myntraSortByRatingsCountPatch = patch(
     name = "Sort by number of ratings",
-    description = "Adds Sort (off / most rated / top rated), 4★+, Hide ads and a 'Ranked' list " +
-        "to Myntra search and listing pages. The ranked list orders every page the app has loaded.",
+    description = "Adds Sort (off / most / top / best rated), 4★+, Hide ads, a 'Ranked' list, " +
+        "and Price History lookup to Myntra listings and product pages.",
     default = false,
 ) {
     compatibleWith(MYNTRA_COMPATIBILITY)

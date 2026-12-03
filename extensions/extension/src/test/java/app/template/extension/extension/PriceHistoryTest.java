@@ -37,6 +37,7 @@ public class PriceHistoryTest {
         assertNull(PriceHistory.storePage("https://notamazon.in/dp/B0"));
         assertNull(PriceHistory.storePage("https://www.amazon.com/dp/B0"));
         assertFalse(PriceHistory.supports("https://amazon.in.evil.test/dp/B0"));
+        assertFalse(PriceHistory.supports("https://evil.com@www.amazon.in/dp/B0"));
     }
 
     @Test

@@ -145,4 +145,55 @@ final class Ranker {
         return name + "|" + String.format(java.util.Locale.US, "%.1f", p.rating) + "|" + p.count;
     }
 
+    /**
+     * Median rating count across products in {@code products} that have a count,
+     * or {@code -1} when none do. Used as a category-relative baseline instead of a
+     * fixed threshold.
+     */
+    static int medianCount(List<Product> products) {
+        if (products == null || products.isEmpty()) return -1;
+        List<Integer> counts = new ArrayList<>();
+        for (Product p : products) {
+            if (p != null && p.hasCount()) counts.add(p.count);
+        }
+        if (counts.isEmpty()) return -1;
+        Collections.sort(counts);
+        int n = counts.size();
+        if ((n & 1) == 1) return counts.get(n / 2);
+        return (counts.get(n / 2 - 1) + counts.get(n / 2)) / 2;
+    }
+
+    /**
+     * One-line relative rank summary for a product inside the current search session,
+     * e.g. {@code "#2 of 24 in search · 1,420 vs median 380"}, or {@code null} when not
+     * present in {@code sessionProducts}.
+     */
+    static String searchRankSummary(Product target, List<Product> sessionProducts) {
+        if (target == null || sessionProducts == null || sessionProducts.isEmpty()) return null;
+        List<Product> ordered = rank(sessionProducts, SortState.Mode.BEST, false);
+        int pos = -1;
+        for (int i = 0; i < ordered.size(); i++) {
+            Product p = ordered.get(i);
+            if (p.id != null && p.id.equals(target.id)) {
+                pos = i + 1;
+                break;
+            }
+        }
+        if (pos < 0) return null;
+        StringBuilder sb = new StringBuilder();
+        sb.append('#').append(pos).append(" of ").append(ordered.size()).append(" in search");
+        int median = medianCount(ordered);
+        if (target.hasCount() && median > 0) {
+            sb.append(" · ").append(formatCount(target.count))
+              .append(" vs median ").append(formatCount(median));
+        }
+        return sb.toString();
+    }
+
+    private static String formatCount(int count) {
+        if (count >= 1_000_000) return String.format(java.util.Locale.US, "%.1fM", count / 1_000_000.0);
+        if (count >= 1_000) return String.format(java.util.Locale.US, "%.1fk", count / 1_000.0);
+        return String.valueOf(count);
+    }
+
 }

@@ -26,10 +26,7 @@ final class MeeshoSortMenu {
     static final String TOP_RATED = "Top rated";
 
     private static final Pattern WRITTEN =
-        Pattern.compile("selected=(true|false), name=(.*), sortBy=");
-
-    /** True once the user picked one of our entries, so picking another option can turn sorting off. */
-    private static volatile boolean sChosenHere;
+        Pattern.compile("selected=(true|false), name=(.*?), sortBy=");
 
     /** Adds our two entries to every {@code sort_options} list in the response. */
     static String rewriteResponse(String json) {
@@ -45,7 +42,7 @@ final class MeeshoSortMenu {
     }
 
     private static boolean addOptions(Object node, int depth) {
-        if (depth > 6 || node == null) return false;
+        if (depth > 14 || node == null) return false;
         boolean changed = false;
         if (node instanceof JSONObject) {
             JSONObject obj = (JSONObject) node;
@@ -54,11 +51,11 @@ final class MeeshoSortMenu {
                 JSONObject base = options.optJSONObject(0);
                 if (base != null && base.has("sort_by")) {
                     SortState.Mode mode = SortState.mode();
-                    if (mode != SortState.Mode.OFF) {
+                    if (mode == SortState.Mode.COUNT || mode == SortState.Mode.RATING) {
                         // Our entry is the chosen one; the server's own options are not.
                         for (int i = 0; i < options.length(); i++) {
                             JSONObject option = options.optJSONObject(i);
-                            if (option != null) put(option, "selected", false);
+                            if (option != null) ListingSorter.put(option, "selected", false);
                         }
                     }
                     options.put(copyOf(base, MOST_RATED, mode == SortState.Mode.COUNT));
@@ -89,19 +86,11 @@ final class MeeshoSortMenu {
 
     private static JSONObject copyOf(JSONObject base, String label, boolean selected) {
         JSONObject copy = new JSONObject();
-        put(copy, "selected", selected);
-        put(copy, "display_name", label);
-        put(copy, "sort_by", base.opt("sort_by"));
-        put(copy, "sort_order", base.opt("sort_order"));
+        ListingSorter.put(copy, "selected", selected);
+        ListingSorter.put(copy, "display_name", label);
+        ListingSorter.put(copy, "sort_by", base.opt("sort_by"));
+        ListingSorter.put(copy, "sort_order", base.opt("sort_order"));
         return copy;
-    }
-
-    private static void put(JSONObject obj, String key, Object value) {
-        try {
-            obj.put(key, value);
-        } catch (Exception ignored) {
-            // keys are constants, values are plain
-        }
     }
 
     /**
@@ -112,17 +101,6 @@ final class MeeshoSortMenu {
         if (option == null) return;
         Matcher m = WRITTEN.matcher(String.valueOf(option));
         if (!m.find() || !"true".equals(m.group(1))) return;
-        String name = m.group(2);
-        if (MOST_RATED.equals(name)) {
-            sChosenHere = true;
-            SortState.setMode(SortState.Mode.COUNT);
-        } else if (TOP_RATED.equals(name)) {
-            sChosenHere = true;
-            SortState.setMode(SortState.Mode.RATING);
-        } else if (sChosenHere) {
-            // The user went back to one of the app's own options.
-            sChosenHere = false;
-            SortState.setMode(SortState.Mode.OFF);
-        }
+        SortState.applyMenuSelection(m.group(2), MOST_RATED, TOP_RATED);
     }
 }

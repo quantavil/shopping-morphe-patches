@@ -78,4 +78,13 @@ public class MeeshoSortMenuTest {
         MeeshoSortMenu.onSortWritten("SortOption(selected=true, name=Relevance, sortBy=a, sortOrder=b)");
         assertEquals(SortState.Mode.RATING, SortState.mode());
     }
+
+    @Test
+    public void bestModeKeepsServersOwnSelectionUntouched() throws Exception {
+        SortState.forTest(SortState.Mode.BEST, false, false);
+        JSONArray o = options(MeeshoSortMenu.rewriteResponse(response()));
+        assertEquals(true, o.getJSONObject(0).getBoolean("selected"));
+        assertEquals(false, o.getJSONObject(2).getBoolean("selected"));
+        assertEquals(false, o.getJSONObject(3).getBoolean("selected"));
+    }
 }

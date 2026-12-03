@@ -54,15 +54,17 @@ final class MyntraSortMenu {
         }
         if (base == null || base.optJSONObject("onHalfcardClick") == null) return false;
         SortState.Mode mode = SortState.mode();
-        if (mode != SortState.Mode.OFF) {
+        if (mode == SortState.Mode.COUNT || mode == SortState.Mode.RATING) {
             for (int i = 0; i < options.length(); i++) {
                 JSONObject option = options.optJSONObject(i);
-                if (option != null) put(option, "isApplied", false);
+                if (option != null) ListingSorter.put(option, "isApplied", false);
             }
         }
-        options.put(copyOf(base, MOST_RATED_ID, "Most rated", mode == SortState.Mode.COUNT));
-        options.put(copyOf(base, TOP_RATED_ID, "Top rated", mode == SortState.Mode.RATING));
-        return true;
+        JSONObject most = copyOf(base, MOST_RATED_ID, "Most rated", mode == SortState.Mode.COUNT);
+        JSONObject top = copyOf(base, TOP_RATED_ID, "Top rated", mode == SortState.Mode.RATING);
+        if (most != null) options.put(most);
+        if (top != null) options.put(top);
+        return most != null || top != null;
     }
 
     private static JSONObject copyOf(JSONObject base, String id, String name, boolean applied) {
@@ -80,22 +82,11 @@ final class MyntraSortMenu {
             }
             return copy;
         } catch (Exception e) {
-            return base;
-        }
-    }
-
-    private static void put(JSONObject obj, String key, Object value) {
-        try {
-            obj.put(key, value);
-        } catch (Exception ignored) {
-            // constants
+            return null;
         }
     }
 
     private static final Pattern SORT_PARAM = Pattern.compile("[?&]sort=([A-Za-z0-9_.%-]+)");
-
-    /** True once the user picked one of our entries, so picking another option can turn sorting off. */
-    private static volatile boolean sChosenHere;
 
     /**
      * The layout-engine page request the app is sending. The app's JavaScript appends the
@@ -111,16 +102,6 @@ final class MyntraSortMenu {
         ProductPage.onMyntraRequest(text);
         Matcher m = SORT_PARAM.matcher(text);
         if (!m.find()) return;
-        String id = m.group(1);
-        if (MOST_RATED_ID.equals(id)) {
-            sChosenHere = true;
-            SortState.setMode(SortState.Mode.COUNT);
-        } else if (TOP_RATED_ID.equals(id)) {
-            sChosenHere = true;
-            SortState.setMode(SortState.Mode.RATING);
-        } else if (sChosenHere) {
-            sChosenHere = false;
-            SortState.setMode(SortState.Mode.OFF);
-        }
+        SortState.applyMenuSelection(m.group(1), MOST_RATED_ID, TOP_RATED_ID);
     }
 }

@@ -6,43 +6,61 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
+import android.view.DisplayCutout;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
+import java.util.Collections;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 import static app.template.extension.extension.OverlayTheme.dp;
 import static app.template.extension.extension.OverlayTheme.toast;
 
 /**
  * One small floating button drawn over the app's current screen. Tapping it opens a short
- * menu: the sort mode (off / most rated / top rated), "4★+", "Hide ads" and "Ranked list"
+ * menu: the sort mode (off / most / top / best rated), "4★+", "Hide ads" and "Ranked list"
  * (everything loaded so far, across pages). It can be dragged anywhere and remembers where
- * it was left; a dot on it shows that a filter is on.
+ * it was left.
  *
- * <p>It only shows while a product listing has recently loaded, so product pages, the cart,
- * etc. stay clean. Flipping a toggle changes how every page that loads afterwards is
- * rewritten (see {@link SortState}); results already on screen keep their order.
+ * <p>On a product page it becomes a trend line that opens Price History; pressing and holding
+ * opens the sort menu instead.
  */
 final class SortOverlay {
 
     private SortOverlay() {}
 
     private static final String TAG_VIEW = "morphe-sort-overlay";
+    private static final int FAB_DP = 48;
+    private static final int EDGE_DP = 8;
+    private static final long AUTO_COLLAPSE_MS = 7000;
 
     private static boolean sInstalled;
-    private static Handler sMain;
+    private static final Object sPdpLock = new Object();
+    private static WeakReference<Activity> sResumedActivity;
+    private static WeakReference<Activity> sPdpActivity;
+    private static int sPdpClaimedEpoch = -1;
+    private static long sSeq;
+    private static long sNotedAtSeq;
+    private static final Map<Activity, Long> sActivitySeqs = new WeakHashMap<>();
+    private static final Map<Window, Boolean> sWrappedWindows =
+        Collections.synchronizedMap(new WeakHashMap<Window, Boolean>());
 
     /** The current Application via the hidden ActivityThread accessor; null if unavailable. */
     static Application app() {
@@ -60,20 +78,80 @@ final class SortOverlay {
         Application application = app();
         if (application == null) return;
         sInstalled = true;
-        sMain = new Handler(Looper.getMainLooper());
+        Handler main = new Handler(Looper.getMainLooper());
         application.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
-            @Override public void onActivityResumed(Activity activity) { attach(activity); }
-            @Override public void onActivityCreated(Activity a, Bundle b) {}
+            @Override public void onActivityResumed(Activity activity) { handleResumed(activity); }
+            @Override public void onActivityPaused(Activity activity) { handlePaused(activity); }
+            @Override public void onActivityCreated(Activity a, Bundle b) {
+                synchronized (sPdpLock) {
+                    sActivitySeqs.put(a, ++sSeq);
+                }
+            }
             @Override public void onActivityStarted(Activity a) {}
-            @Override public void onActivityPaused(Activity a) {}
             @Override public void onActivityStopped(Activity a) {}
             @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
             @Override public void onActivityDestroyed(Activity a) {}
         });
         // The listing that triggered us is already on screen: attach to it too.
-        sMain.post(new Runnable() {
+        main.post(new Runnable() {
             @Override public void run() { attachToResumed(); }
         });
+    }
+
+    /** Claims the PDP epoch immediately if an activity is already resumed (e.g. async response). */
+    static void onProductNoted(int epoch) {
+        synchronized (sPdpLock) {
+            if (epoch < sPdpClaimedEpoch) return;
+            sNotedAtSeq = ++sSeq;
+            Activity resumed = sResumedActivity != null ? sResumedActivity.get() : null;
+            if (resumed != null && !resumed.isFinishing() && !resumed.isDestroyed()) {
+                sPdpClaimedEpoch = epoch;
+                sPdpActivity = new WeakReference<>(resumed);
+            }
+        }
+    }
+
+    private static void handleResumed(Activity activity) {
+        if (activity == null || activity.isFinishing()) return;
+        synchronized (sPdpLock) {
+            sResumedActivity = new WeakReference<>(activity);
+            if (ProductPage.current() != null) {
+                int epoch = ProductPage.epoch();
+                Long actSeqObj = sActivitySeqs.get(activity);
+                long actSeq = actSeqObj != null ? actSeqObj : 0L;
+                if (sPdpClaimedEpoch != epoch || actSeq > sNotedAtSeq) {
+                    // Unclaimed PDP or newly created Activity launched right after ProductPage.note().
+                    sPdpClaimedEpoch = epoch;
+                    sPdpActivity = new WeakReference<>(activity);
+                } else {
+                    Activity owner = sPdpActivity != null ? sPdpActivity.get() : null;
+                    if (owner != null && owner != activity) {
+                        // Returned to an older Activity (listing or previous screen) -> clear PDP.
+                        ProductPage.clear();
+                    }
+                }
+            }
+        }
+        attach(activity);
+        View content = activity.findViewById(android.R.id.content);
+        if (content != null) {
+            View fab = content.findViewWithTag(TAG_VIEW);
+            if (fab instanceof Fab) ((Fab) fab).resume();
+        }
+    }
+
+    private static void handlePaused(Activity activity) {
+        if (activity == null) return;
+        synchronized (sPdpLock) {
+            if (sResumedActivity != null && sResumedActivity.get() == activity) {
+                sResumedActivity = null;
+            }
+        }
+        View content = activity.findViewById(android.R.id.content);
+        if (content != null) {
+            View fab = content.findViewWithTag(TAG_VIEW);
+            if (fab instanceof Fab) ((Fab) fab).pause();
+        }
     }
 
     private static void attachToResumed() {
@@ -88,16 +166,12 @@ final class SortOverlay {
                 Field activity = rec.getClass().getDeclaredField("activity");
                 paused.setAccessible(true);
                 activity.setAccessible(true);
-                if (!paused.getBoolean(rec)) attach((Activity) activity.get(rec));
+                if (!paused.getBoolean(rec)) handleResumed((Activity) activity.get(rec));
             }
         } catch (Throwable t) {
             SortByRatingsHelper.log("overlay: could not find resumed activity: " + t);
         }
     }
-
-    private static final int FAB_DP = 48;
-    private static final int EDGE_DP = 8;
-    private static final long AUTO_COLLAPSE_MS = 7000;
 
     private static void attach(final Activity activity) {
         if (activity == null || activity.isFinishing()) return;
@@ -113,130 +187,211 @@ final class SortOverlay {
 
         final LinearLayout menu = new LinearLayout(activity);
         menu.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable card = OverlayTheme.round(dp(activity, 16), theme.surface);
-        card.setStroke(1, theme.stroke);
+        int menuPad = dp(activity, 6);
+        menu.setPadding(menuPad, menuPad, menuPad, menuPad);
+        GradientDrawable card = OverlayTheme.round(dp(activity, 14), theme.surface);
+        card.setStroke(Math.max(1, dp(activity, 1)), theme.accent);
         menu.setBackground(card);
         menu.setElevation(dp(activity, 10));
-        menu.setMinimumWidth(dp(activity, 210));
+        menu.setClickable(true);
         menu.setVisibility(View.GONE);
 
-        final TextView sort = row(activity, theme);
-        final TextView four = row(activity, theme);
-        final TextView ads = row(activity, theme);
-        final TextView ranked = row(activity, theme);
-        menu.addView(sort);
-        menu.addView(four);
-        menu.addView(ads);
-        menu.addView(ranked);
+        final CompactRow four = compactRow(activity, theme, "4★+ only");
+        final CompactRow ads = compactRow(activity, theme, "Hide ads");
+        View divider = new View(activity);
+        divider.setBackgroundColor(theme.stroke);
+        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(activity, 1)));
+        divLp.setMargins(dp(activity, 6), dp(activity, 4), dp(activity, 6), dp(activity, 4));
+        final CompactRow ranked = compactRow(activity, theme, "Ranked list");
+        final CompactRow saved = compactRow(activity, theme, "Saved list");
+        View divider2 = new View(activity);
+        divider2.setBackgroundColor(theme.stroke);
+        LinearLayout.LayoutParams divLp2 = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(activity, 1)));
+        divLp2.setMargins(dp(activity, 6), dp(activity, 4), dp(activity, 6), dp(activity, 4));
+        final CompactRow settings = compactRow(activity, theme, "Settings");
+        menu.addView(four.root);
+        menu.addView(ads.root, rowGapLp(activity));
+        menu.addView(divider, divLp);
+        menu.addView(ranked.root);
+        menu.addView(saved.root, rowGapLp(activity));
+        menu.addView(divider2, divLp2);
+        menu.addView(settings.root);
 
+        final Runnable[] menuBack = new Runnable[2];
+        final Runnable[] hideHolder = new Runnable[1];
         final Runnable collapse = new Runnable() {
-            @Override public void run() { menu.setVisibility(View.GONE); }
+            @Override public void run() {
+                if (hideHolder[0] != null) hideHolder[0].run();
+            }
         };
+        final Runnable scheduleCollapse = new Runnable() {
+            @Override public void run() {
+                menu.removeCallbacks(collapse);
+                menu.postDelayed(collapse, AUTO_COLLAPSE_MS);
+            }
+        };
+        final Runnable hideMenu = new Runnable() {
+            @Override public void run() {
+                menu.removeCallbacks(collapse);
+                menu.setVisibility(View.GONE);
+                if (menuBack[1] != null) menuBack[1].run();
+            }
+        };
+        hideHolder[0] = hideMenu;
+        setupMenuBackCallback(activity, fab, hideMenu, menuBack);
 
         final Runnable refresh = new Runnable() {
             @Override public void run() {
-                if (!fab.isAttachedToWindow()) return;
+                if (!fab.isAttachedToWindow() || fab.paused) return;
                 boolean product = ProductPage.current() != null;
                 boolean show = product || SortState.listingRecent();
                 fab.setVisibility(show ? View.VISIBLE : View.GONE);
-                if (!show) menu.setVisibility(View.GONE);
+                if (!show) hideMenu.run();
                 fab.setProduct(product);
-                SortState.Mode mode = SortState.mode();
-                fab.setActive(mode != SortState.Mode.OFF || SortState.minFour() || SortState.hideAds());
-                state(sort, theme, mode != SortState.Mode.OFF, mode == SortState.Mode.BEST
-                    ? "Sort · best rated" : mode == SortState.Mode.RATING
-                    ? "Sort · top rated" : mode == SortState.Mode.COUNT ? "Sort · most rated" : "Sort · off");
-                state(four, theme, SortState.minFour(), "4★+ only");
-                state(ads, theme, SortState.hideAds(), "Hide ads");
-                state(ranked, theme, false, "Ranked list · " + RankedStore.size());
-                position(activity, root, fab, menu, menu.getVisibility() == View.VISIBLE);
-                // Taps call refresh.run() directly: keep a single polling chain.
+                paintCompactRow(activity, theme, four, SortState.minFour(), SortState.minFour() ? "On" : null);
+                paintCompactRow(activity, theme, ads, SortState.hideAds(), SortState.hideAds() ? "On" : null);
+                paintCompactRow(activity, theme, ranked, false, RankedStore.size() + " ›");
+                paintCompactRow(activity, theme, saved, false, SavedStore.size(activity) + " ›");
+                paintCompactRow(activity, theme, settings, false, AiSettings.hasKey(activity) ? "AI On" : "Setup");
+                if (!fab.dragging) {
+                    position(activity, root, fab, menu, menu.getVisibility() == View.VISIBLE);
+                }
                 fab.removeCallbacks(this);
                 fab.postDelayed(this, 1500);
             }
         };
+        fab.refreshTask = refresh;
 
-        sort.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                SortState.Mode next = SortState.mode().next();
-                SortState.setMode(next);
-                toast(activity, next == SortState.Mode.COUNT
-                    ? "Most rated: new results will load sorted by number of ratings"
-                    : next == SortState.Mode.RATING
-                        ? "Top rated: new results will load sorted by average rating"
-                        : next == SortState.Mode.BEST
-                            ? "Best rated: sorted by rating, weighted by how many ratings back it"
-                            : "Sorting: off");
-                refresh.run();
-            }
-        });
-        four.setOnClickListener(new View.OnClickListener() {
+        four.root.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 boolean on = !SortState.minFour();
                 SortState.setMinFour(on);
                 toast(activity, on ? "4★+: new results will hide products rated below 4"
                                    : "4★+: off");
+                scheduleCollapse.run();
                 refresh.run();
             }
         });
-        ads.setOnClickListener(new View.OnClickListener() {
+        ads.root.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 boolean on = !SortState.hideAds();
                 SortState.setAds(on);
                 toast(activity, on ? "Ads: new results will load without ads"
                                    : "Ads: shown again");
+                scheduleCollapse.run();
                 refresh.run();
             }
         });
-        ranked.setOnClickListener(new View.OnClickListener() {
+        ranked.root.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                menu.setVisibility(View.GONE);
+                hideMenu.run();
                 RankedPanel.show(activity);
             }
         });
+        saved.root.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                hideMenu.run();
+                RankedPanel.showSaved(activity);
+            }
+        });
+        settings.root.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                hideMenu.run();
+                SettingsSheet.show(activity, refresh);
+            }
+        });
 
-        // Tap toggles the menu; dragging moves the button (and remembers where).
+        final Runnable toggleMenu = new Runnable() {
+            @Override public void run() {
+                boolean open = menu.getVisibility() != View.VISIBLE;
+                if (open) {
+                    menu.setVisibility(View.VISIBLE);
+                    if (menuBack[0] != null) menuBack[0].run();
+                    position(activity, root, fab, menu, true);
+                    scheduleCollapse.run();
+                } else {
+                    hideMenu.run();
+                }
+            }
+        };
+
+        // Support TalkBack / accessibility activation.
+        fab.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (ProductPage.current() != null) {
+                    hideMenu.run();
+                    PriceHistory.open(activity, ProductPage.current());
+                } else {
+                    toggleMenu.run();
+                }
+            }
+        });
+
+        // Tap toggles menu (or opens Price History on a PDP); hold on PDP opens menu; drag moves FAB.
         final int slop = ViewConfiguration.get(activity).getScaledTouchSlop();
+        final long longPressMs = ViewConfiguration.getLongPressTimeout();
         fab.setOnTouchListener(new View.OnTouchListener() {
             private float downX, downY, startTx, startTy;
-            private boolean dragging;
+            private int pointerId = MotionEvent.INVALID_POINTER_ID;
+            private boolean longPressed;
+            private final Runnable onHold = new Runnable() {
+                @Override public void run() {
+                    if (!fab.dragging && ProductPage.current() != null) {
+                        longPressed = true;
+                        fab.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                        hideMenu.run();
+                        PdpToolsSheet.show(activity, ProductPage.current(), null, null);
+                    }
+                }
+            };
 
             @Override public boolean onTouch(View v, MotionEvent e) {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        pointerId = e.getPointerId(0);
                         downX = e.getRawX();
                         downY = e.getRawY();
                         startTx = fab.getTranslationX();
                         startTy = fab.getTranslationY();
-                        dragging = false;
+                        fab.dragging = false;
+                        longPressed = false;
+                        fab.removeCallbacks(onHold);
+                        if (ProductPage.current() != null) fab.postDelayed(onHold, longPressMs);
                         return true;
                     case MotionEvent.ACTION_MOVE: {
+                        int idx = e.findPointerIndex(pointerId);
+                        if (idx < 0) return true;
                         float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
-                        if (!dragging && Math.hypot(dx, dy) > slop) {
-                            dragging = true;
-                            menu.setVisibility(View.GONE);
+                        if (!fab.dragging && Math.hypot(dx, dy) > slop) {
+                            fab.dragging = true;
+                            fab.removeCallbacks(onHold);
+                            hideMenu.run();
                         }
-                        if (dragging) {
-                            float[] clamped = clamp(activity, root, fab, startTx + dx, startTy + dy);
+                        if (fab.dragging) {
+                            float[] clamped = clamp(root, fab, startTx + dx, startTy + dy);
                             fab.setTranslationX(clamped[0]);
                             fab.setTranslationY(clamped[1]);
                         }
                         return true;
                     }
                     case MotionEvent.ACTION_UP:
-                        if (dragging) {
-                            savePosition(activity, root, fab);
-                        } else if (ProductPage.current() != null && !longPress(e)) {
-                            // On a product page a tap is the price history; a long press is the menu.
-                            PriceHistory.open(activity, ProductPage.current());
-                        } else {
-                            boolean open = menu.getVisibility() != View.VISIBLE;
-                            menu.setVisibility(open ? View.VISIBLE : View.GONE);
-                            if (open) {
-                                position(activity, root, fab, menu, true);
-                                menu.removeCallbacks(collapse);
-                                menu.postDelayed(collapse, AUTO_COLLAPSE_MS);
-                            }
+                        fab.removeCallbacks(onHold);
+                        pointerId = MotionEvent.INVALID_POINTER_ID;
+                        if (fab.dragging) {
+                            fab.dragging = false;
+                            savePosition(root, fab);
+                        } else if (!longPressed) {
+                            fab.performClick();
+                        }
+                        return true;
+                    case MotionEvent.ACTION_CANCEL:
+                        fab.removeCallbacks(onHold);
+                        pointerId = MotionEvent.INVALID_POINTER_ID;
+                        if (fab.dragging) {
+                            fab.dragging = false;
+                            position(activity, root, fab, menu, menu.getVisibility() == View.VISIBLE);
                         }
                         return true;
                     default:
@@ -245,43 +400,68 @@ final class SortOverlay {
             }
         });
 
-        watchBack(activity, fab, refresh);
+        root.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (!fab.dragging && (r - l != or - ol || b - t != ob - ot)) {
+                    position(activity, root, fab, menu, menu.getVisibility() == View.VISIBLE);
+                }
+            }
+        });
+
+        watchWindow(activity, fab, menu, hideMenu, refresh);
 
         int size = dp(activity, FAB_DP);
         root.addView(fab, new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.START));
         root.addView(menu, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
+            dp(activity, 208), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
         fab.setElevation(dp(activity, 6));
         fab.post(refresh);
     }
 
-    private static boolean longPress(MotionEvent up) {
-        return up.getEventTime() - up.getDownTime() >= ViewConfiguration.getLongPressTimeout();
-    }
-
     /**
-     * Leaving a product page with Back sends the app no request, so the Back key is how we learn
-     * of it: it ends product mode. The window's callback is wrapped once and everything else
-     * passes through untouched.
+     * Wraps the activity window's callback once to:
+     * 1) dismiss the open menu on outside taps or Back, and
+     * 2) clear product mode when Back is pressed.
      */
-    private static void watchBack(Activity activity, final View fab, final Runnable refresh) {
+    private static void watchWindow(Activity activity, final View fab, final View menu,
+                                    final Runnable hideMenu, final Runnable refresh) {
         try {
-            final android.view.Window window = activity.getWindow();
-            final android.view.Window.Callback original = window.getCallback();
+            final Window window = activity.getWindow();
+            if (window == null || Boolean.TRUE.equals(sWrappedWindows.get(window))) return;
+            final Window.Callback original = window.getCallback();
             if (original == null) return;
-            window.setCallback((android.view.Window.Callback) java.lang.reflect.Proxy.newProxyInstance(
-                original.getClass().getClassLoader(), new Class<?>[]{android.view.Window.Callback.class},
+            sWrappedWindows.put(window, Boolean.TRUE);
+            window.setCallback((Window.Callback) java.lang.reflect.Proxy.newProxyInstance(
+                original.getClass().getClassLoader(), new Class<?>[]{Window.Callback.class},
                 new java.lang.reflect.InvocationHandler() {
                     @Override public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args)
                             throws Throwable {
-                        if ("dispatchKeyEvent".equals(method.getName()) && args != null && args.length == 1
+                        String name = method.getName();
+                        if ("dispatchTouchEvent".equals(name) && args != null && args.length == 1
+                                && args[0] instanceof MotionEvent) {
+                            MotionEvent ev = (MotionEvent) args[0];
+                            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN
+                                    && menu.getVisibility() == View.VISIBLE
+                                    && !hit(menu, ev) && !hit(fab, ev)) {
+                                hideMenu.run();
+                            }
+                        } else if ("dispatchKeyEvent".equals(name) && args != null && args.length == 1
                                 && args[0] instanceof android.view.KeyEvent) {
                             android.view.KeyEvent key = (android.view.KeyEvent) args[0];
                             if (key.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK
-                                    && key.getAction() == android.view.KeyEvent.ACTION_UP
-                                    && ProductPage.current() != null) {
-                                ProductPage.clear();
-                                fab.post(refresh);
+                                    && !key.isCanceled() && key.getRepeatCount() == 0) {
+                                int action = key.getAction();
+                                if (menu.getVisibility() == View.VISIBLE
+                                        && (action == android.view.KeyEvent.ACTION_DOWN
+                                            || action == android.view.KeyEvent.ACTION_UP)) {
+                                    if (action == android.view.KeyEvent.ACTION_UP) hideMenu.run();
+                                    return Boolean.TRUE;
+                                }
+                                if (action == android.view.KeyEvent.ACTION_UP && ProductPage.current() != null) {
+                                    ProductPage.clear();
+                                    fab.post(refresh);
+                                }
                             }
                         }
                         try {
@@ -296,81 +476,213 @@ final class SortOverlay {
         }
     }
 
+    /** Registers/unregisters an API 33+ OnBackInvokedCallback while the popup menu is open. */
+    private static void setupMenuBackCallback(Activity activity, View fab, final Runnable hideMenu,
+                                              final Runnable[] menuBack) {
+        if (Build.VERSION.SDK_INT < 33) return;
+        try {
+            final Object dispatcher = activity.getClass().getMethod("getOnBackInvokedDispatcher").invoke(activity);
+            if (dispatcher == null) return;
+            final Class<?> cbClass = Class.forName("android.window.OnBackInvokedCallback");
+            final java.lang.reflect.Method reg = dispatcher.getClass()
+                .getMethod("registerOnBackInvokedCallback", int.class, cbClass);
+            final java.lang.reflect.Method unreg = dispatcher.getClass()
+                .getMethod("unregisterOnBackInvokedCallback", cbClass);
+            final Object cb = java.lang.reflect.Proxy.newProxyInstance(
+                cbClass.getClassLoader(), new Class<?>[]{cbClass},
+                new java.lang.reflect.InvocationHandler() {
+                    @Override public Object invoke(Object proxy, java.lang.reflect.Method m, Object[] args) {
+                        if ("onBackInvoked".equals(m.getName())) hideMenu.run();
+                        return null;
+                    }
+                });
+            final boolean[] registered = {false};
+            menuBack[0] = new Runnable() {
+                @Override public void run() {
+                    if (registered[0]) return;
+                    try {
+                        reg.invoke(dispatcher, 1000000 /* PRIORITY_OVERLAY */, cb);
+                        registered[0] = true;
+                    } catch (Throwable ignored) {}
+                }
+            };
+            menuBack[1] = new Runnable() {
+                @Override public void run() {
+                    if (!registered[0]) return;
+                    registered[0] = false;
+                    try {
+                        unreg.invoke(dispatcher, cb);
+                    } catch (Throwable ignored) {}
+                }
+            };
+            fab.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) {}
+                @Override public void onViewDetachedFromWindow(View v) { menuBack[1].run(); }
+            });
+        } catch (Throwable ignored) {}
+    }
+
+    private static boolean hit(View v, MotionEvent ev) {
+        int[] loc = new int[2];
+        v.getLocationOnScreen(loc);
+        float x = ev.getRawX(), y = ev.getRawY();
+        return x >= loc[0] && x <= loc[0] + v.getWidth()
+            && y >= loc[1] && y <= loc[1] + v.getHeight();
+    }
+
+    /** Returns {left, top, right, bottom} safe insets inside {@code root}. */
+    private static int[] safeInsets(ViewGroup root) {
+        int l = 0, t = 0, r = 0, b = 0;
+        WindowInsets wi = root.getRootWindowInsets();
+        if (wi != null) {
+            l = Math.max(0, wi.getSystemWindowInsetLeft());
+            t = Math.max(0, wi.getSystemWindowInsetTop());
+            r = Math.max(0, wi.getSystemWindowInsetRight());
+            b = Math.max(0, wi.getSystemWindowInsetBottom());
+            if (Build.VERSION.SDK_INT >= 28) {
+                DisplayCutout cutout = wi.getDisplayCutout();
+                if (cutout != null) {
+                    l = Math.max(l, cutout.getSafeInsetLeft());
+                    t = Math.max(t, cutout.getSafeInsetTop());
+                    r = Math.max(r, cutout.getSafeInsetRight());
+                    b = Math.max(b, cutout.getSafeInsetBottom());
+                }
+            }
+        }
+        return new int[]{l, t, r, b};
+    }
+
     /** Where the button goes by default: the right edge, above the app's bottom bar. */
-    private static float[] defaultPosition(Activity activity, ViewGroup root, View fab) {
-        float x = root.getWidth() - fab.getLayoutParams().width - dp(activity, EDGE_DP);
-        float y = root.getHeight() - fab.getLayoutParams().height - dp(activity, 150);
+    private static float[] defaultPosition(Activity activity, ViewGroup root, View fab, int[] ins) {
+        float x = root.getWidth() - ins[2] - fab.getLayoutParams().width - dp(activity, EDGE_DP);
+        float y = root.getHeight() - ins[3] - fab.getLayoutParams().height - dp(activity, 150);
         return new float[]{x, y};
     }
 
-    private static float[] clamp(Activity activity, ViewGroup root, View fab, float x, float y) {
+    private static float[] clamp(ViewGroup root, View fab, float x, float y) {
+        int[] ins = safeInsets(root);
         int w = fab.getLayoutParams().width, h = fab.getLayoutParams().height;
-        float maxX = Math.max(0, root.getWidth() - w), maxY = Math.max(0, root.getHeight() - h);
-        return new float[]{Math.max(0, Math.min(maxX, x)), Math.max(0, Math.min(maxY, y))};
+        float minX = ins[0], minY = ins[1];
+        float maxX = Math.max(minX, root.getWidth() - ins[2] - w);
+        float maxY = Math.max(minY, root.getHeight() - ins[3] - h);
+        return new float[]{Math.max(minX, Math.min(maxX, x)), Math.max(minY, Math.min(maxY, y))};
     }
 
-    private static void savePosition(Activity activity, ViewGroup root, View fab) {
+    private static void savePosition(ViewGroup root, View fab) {
+        int[] ins = safeInsets(root);
         int w = fab.getLayoutParams().width, h = fab.getLayoutParams().height;
-        float freeX = Math.max(1, root.getWidth() - w), freeY = Math.max(1, root.getHeight() - h);
-        SortState.setFabPosition(fab.getTranslationX() / freeX, fab.getTranslationY() / freeY);
+        float freeX = Math.max(1, root.getWidth() - ins[0] - ins[2] - w);
+        float freeY = Math.max(1, root.getHeight() - ins[1] - ins[3] - h);
+        SortState.setFabPosition((fab.getTranslationX() - ins[0]) / freeX,
+            (fab.getTranslationY() - ins[1]) / freeY);
     }
 
     /** Puts the button at its saved place and the menu next to it, on the side with room. */
     private static void position(Activity activity, ViewGroup root, View fab, View menu, boolean withMenu) {
         if (root.getWidth() == 0 || root.getHeight() == 0) return;
+        int[] ins = safeInsets(root);
         int w = fab.getLayoutParams().width, h = fab.getLayoutParams().height;
         float[] saved = SortState.fabPosition();
         float x, y;
         if (saved[0] >= 0 && saved[1] >= 0) {
-            x = saved[0] * Math.max(1, root.getWidth() - w);
-            y = saved[1] * Math.max(1, root.getHeight() - h);
+            float freeX = Math.max(1, root.getWidth() - ins[0] - ins[2] - w);
+            float freeY = Math.max(1, root.getHeight() - ins[1] - ins[3] - h);
+            x = ins[0] + saved[0] * freeX;
+            y = ins[1] + saved[1] * freeY;
         } else {
-            float[] def = defaultPosition(activity, root, fab);
+            float[] def = defaultPosition(activity, root, fab, ins);
             x = def[0];
             y = def[1];
         }
-        float[] c = clamp(activity, root, fab, x, y);
+        float[] c = clamp(root, fab, x, y);
         fab.setTranslationX(c[0]);
         fab.setTranslationY(c[1]);
         if (!withMenu) return;
-        menu.measure(View.MeasureSpec.makeMeasureSpec(root.getWidth(), View.MeasureSpec.AT_MOST),
+        int maxMw = Math.max(dp(activity, 160), root.getWidth() - ins[0] - ins[2] - dp(activity, 16));
+        int targetMw = Math.min(maxMw, dp(activity, 208));
+        menu.measure(View.MeasureSpec.makeMeasureSpec(targetMw, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(root.getHeight(), View.MeasureSpec.AT_MOST));
         int mw = menu.getMeasuredWidth(), mh = menu.getMeasuredHeight(), gap = dp(activity, 8);
         boolean fabOnRight = c[0] + w / 2f > root.getWidth() / 2f;
         boolean fabLow = c[1] + h / 2f > root.getHeight() / 2f;
         float mx = fabOnRight ? c[0] + w - mw : c[0];
         float my = fabLow ? c[1] - mh - gap : c[1] + h + gap;
-        mx = Math.max(gap, Math.min(root.getWidth() - mw - gap, mx));
-        my = Math.max(gap, Math.min(root.getHeight() - mh - gap, my));
-        menu.setTranslationX(mx);
-        menu.setTranslationY(my);
+        float minMx = ins[0] + gap, minMy = ins[1] + gap;
+        float maxMx = Math.max(minMx, root.getWidth() - ins[2] - mw - gap);
+        float maxMy = Math.max(minMy, root.getHeight() - ins[3] - mh - gap);
+        menu.setTranslationX(Math.max(minMx, Math.min(maxMx, mx)));
+        menu.setTranslationY(Math.max(minMy, Math.min(maxMy, my)));
     }
 
-    private static TextView row(Activity activity, OverlayTheme theme) {
-        TextView t = new TextView(activity);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        t.setTextColor(theme.onSurface);
-        t.setGravity(Gravity.CENTER_VERTICAL);
-        // setSingleLine() calls setLines(1), which resets the minimum height: it must come first.
-        t.setSingleLine(true);
-        t.setMinHeight(dp(activity, 48));
-        t.setPadding(dp(activity, 18), 0, dp(activity, 18), 0);
-        t.setClickable(true);
-        return t;
+    private static final class CompactRow {
+        final LinearLayout root;
+        final TextView title;
+        final TextView pill;
+
+        CompactRow(LinearLayout root, TextView title, TextView pill) {
+            this.root = root;
+            this.title = title;
+            this.pill = pill;
+        }
     }
 
-    private static void state(TextView t, OverlayTheme theme, boolean on, String label) {
-        t.setText(on ? label + "  ✓" : label);
-        t.setTextColor(on ? theme.accent : theme.onSurface);
-        t.setTypeface(null, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+    private static LinearLayout.LayoutParams rowGapLp(Activity activity) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(activity, 2);
+        return lp;
     }
 
-    /** The round button: three shrinking bars (a sort glyph) and a dot while a filter is on. */
+    private static CompactRow compactRow(Activity activity, OverlayTheme theme, String label) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(activity, 40));
+        row.setPadding(dp(activity, 10), dp(activity, 6), dp(activity, 10), dp(activity, 6));
+        row.setClickable(true);
+
+        TextView title = new TextView(activity);
+        title.setText(label);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        title.setSingleLine(true);
+        row.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView pill = new TextView(activity);
+        pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        pill.setSingleLine(true);
+        pill.setPadding(dp(activity, 8), dp(activity, 2), dp(activity, 8), dp(activity, 2));
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.leftMargin = dp(activity, 8);
+        row.addView(pill, plp);
+        return new CompactRow(row, title, pill);
+    }
+
+    private static void paintCompactRow(Activity activity, OverlayTheme theme, CompactRow r,
+                                        boolean on, String pillText) {
+        int tint = (theme.accent & 0x00FFFFFF) | 0x18000000;
+        r.root.setBackground(on ? OverlayTheme.round(dp(activity, 10), tint) : null);
+        r.title.setTextColor(on ? theme.accent : theme.onSurface);
+        r.title.setTypeface(null, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        if (pillText == null) {
+            r.pill.setVisibility(View.GONE);
+        } else {
+            r.pill.setVisibility(View.VISIBLE);
+            r.pill.setText(pillText);
+            r.pill.setBackground(OverlayTheme.round(dp(activity, 99), on ? theme.accent : theme.chip));
+            r.pill.setTextColor(on ? theme.onAccent : theme.subtle);
+            r.pill.setTypeface(null, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        }
+    }
+
+    /** The round button: three shrinking bars (a sort glyph) or a trend line on product pages. */
     private static final class Fab extends View {
         private final OverlayTheme theme;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private boolean active;
         private boolean product;
+        boolean dragging;
+        boolean paused;
+        Runnable refreshTask;
         private final TrendIcon trend;
 
         Fab(Activity activity, OverlayTheme theme) {
@@ -386,10 +698,16 @@ final class SortOverlay {
             setClickable(true);
         }
 
-        void setActive(boolean on) {
-            if (on != active) {
-                active = on;
-                invalidate();
+        void pause() {
+            paused = true;
+            if (refreshTask != null) removeCallbacks(refreshTask);
+        }
+
+        void resume() {
+            paused = false;
+            if (refreshTask != null) {
+                removeCallbacks(refreshTask);
+                post(refreshTask);
             }
         }
 
@@ -413,20 +731,13 @@ final class SortOverlay {
                 return;
             }
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
-            paint.setColor(active ? theme.accent : theme.onSurface);
+            paint.setColor(theme.accent);
             float[] widths = {18 * u, 13 * u, 8 * u};
             float barH = 2.5f * u, gap = 4.5f * u;
             float top = cy - (3 * barH + 2 * gap) / 2f;
             for (int i = 0; i < 3; i++) {
                 float l = cx - 9 * u, t = top + i * (barH + gap);
                 canvas.drawRoundRect(new RectF(l, t, l + widths[i], t + barH), barH, barH, paint);
-            }
-            if (active) {
-                float dx = getWidth() - 11 * u, dy = 11 * u;
-                paint.setColor(theme.surface);
-                canvas.drawCircle(dx, dy, 6.5f * u, paint);
-                paint.setColor(theme.accent);
-                canvas.drawCircle(dx, dy, 4.5f * u, paint);
             }
         }
     }

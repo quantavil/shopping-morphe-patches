@@ -46,11 +46,15 @@ final class PriceHistory {
         if (!u.startsWith("https://") && !u.startsWith("http://")) return null;
         u = u.substring(u.indexOf("//") + 2);
         int end = u.length();
-        for (char c : new char[] {'/', '?', '#', ':'}) {
+        for (char c : new char[] {'/', '?', '#'}) {
             int i = u.indexOf(c);
             if (i >= 0 && i < end) end = i;
         }
-        String host = u.substring(0, end);
+        String authority = u.substring(0, end);
+        // Reject userinfo (@) tricks such as https://evil.com@www.amazon.in.
+        if (authority.indexOf('@') >= 0) return null;
+        int colon = authority.indexOf(':');
+        String host = colon >= 0 ? authority.substring(0, colon) : authority;
         return host.isEmpty() ? null : host;
     }
 
@@ -66,30 +70,35 @@ final class PriceHistory {
      * Opens the price history of a product. Returns true when something was launched (the app, or
      * the site with the link on the clipboard).
      */
-    static boolean open(Activity activity, String url) {
+    static boolean open(Context context, String url) {
+        if (context == null) return false;
         String link = shareText(url);
         if (link == null || !supports(link)) {
-            OverlayTheme.toast(activity, "No price history for this product.");
+            OverlayTheme.toast(context, "No price history for this product.");
             return false;
         }
+        boolean nonActivity = !(context instanceof Activity);
         try {
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType("text/plain");
             send.putExtra(Intent.EXTRA_TEXT, link);
             send.setPackage(PACKAGE);
-            activity.startActivity(send);
+            if (nonActivity) send.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(send);
             return true;
         } catch (Throwable notInstalled) {
             // fall through to the site
         }
         try {
-            ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+            ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
             if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Product link", link));
-            activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(storePage(link))));
-            OverlayTheme.toast(activity, "Link copied: paste it in the box on the page.");
+            Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(storePage(link)));
+            if (nonActivity) view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(view);
+            OverlayTheme.toast(context, "Link copied: paste it in the box on the page.");
             return true;
         } catch (Throwable t) {
-            OverlayTheme.toast(activity, "Couldn't open Price History.");
+            OverlayTheme.toast(context, "Couldn't open Price History.");
             return false;
         }
     }
@@ -113,7 +122,7 @@ final class PriceHistory {
                     while (context instanceof android.content.ContextWrapper && !(context instanceof Activity)) {
                         context = ((android.content.ContextWrapper) context).getBaseContext();
                     }
-                    if (context instanceof Activity) PriceHistory.open((Activity) context, url);
+                    if (context != null) PriceHistory.open(context, url);
                 }
             });
         }

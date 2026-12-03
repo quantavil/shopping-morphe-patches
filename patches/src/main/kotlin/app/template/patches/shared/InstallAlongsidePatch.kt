@@ -63,6 +63,19 @@ private fun isLauncherEntry(component: Element): Boolean {
     return false
 }
 
+private fun escapeSmaliString(s: String): String = buildString(s.length) {
+    for (c in s) {
+        when (c) {
+            '\\' -> append("\\\\")
+            '"' -> append("\\\"")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            else -> append(c)
+        }
+    }
+}
+
 /**
  * Manifest step: new package name, unique provider authorities and permissions, and a
  * launcher label. Runs before the bytecode step below, which fixes up code that
@@ -70,6 +83,7 @@ private fun isLauncherEntry(component: Element): Boolean {
  */
 private val renameManifestPatch = patch {
     execute {
+        renamedAuthorities.clear()
         val original = packageMetadata.packageName
         val newPackage = "$original.${suffixOption.value!!}"
         val label = appNameOption.value!!.takeIf { it != "Default" }
@@ -80,12 +94,12 @@ private val renameManifestPatch = patch {
 
         fun renamePermission(old: String): String = when {
             old.startsWith(".") -> old
-            old.startsWith("$original.") -> old.replaceFirst(original, newPackage)
+            old.startsWith("$original.") -> newPackage + old.removePrefix(original)
             else -> "${newPackage}_$old"
         }
 
         fun renameAuthority(old: String): String = when {
-            old.startsWith("$original.") -> old.replaceFirst(original, newPackage)
+            old.startsWith("$original.") -> newPackage + old.removePrefix(original)
             else -> "${newPackage}_$old"
         }
 
@@ -126,8 +140,10 @@ private val renameManifestPatch = patch {
                 provider.setAndroidAttr(
                     "authorities",
                     authorities.joinToString(";") {
-                        if (it.startsWith("@")) {
+                        if (it.startsWith("@string/")) {
                             authorityStrings.add(it.removePrefix("@string/"))
+                            it
+                        } else if (it.startsWith("@")) {
                             it
                         } else {
                             renameAuthority(it).also { renamed -> renamedAuthorities[it] = renamed }
@@ -165,6 +181,19 @@ private val renameManifestPatch = patch {
                 }
             }
 
+        // Authorities that live in string resources (must resolve before res/font/*.xml).
+        if (authorityStrings.isNotEmpty() && resourceFile("res/values/strings.xml").isFile) {
+            document("res/values/strings.xml").use { doc ->
+                for (node in doc.getElementsByTagName("string").elements()) {
+                    if (node.getAttribute("name") !in authorityStrings) continue
+                    val old = node.textContent
+                    val renamed = renameAuthority(old)
+                    renamedAuthorities[old] = renamed
+                    node.textContent = renamed
+                }
+            }
+        }
+
         // Downloadable-font resources (res/font/*.xml) name the provider authority and its
         // package directly; point them at the renamed provider.
         decode("res/font")
@@ -185,19 +214,6 @@ private val renameManifestPatch = patch {
                             }
                         }
                     }
-                }
-            }
-        }
-
-        // Authorities that live in string resources.
-        if (authorityStrings.isNotEmpty()) {
-            document("res/values/strings.xml").use { doc ->
-                for (node in doc.getElementsByTagName("string").elements()) {
-                    if (node.getAttribute("name") !in authorityStrings) continue
-                    val old = node.textContent
-                    val renamed = renameAuthority(old)
-                    renamedAuthorities[old] = renamed
-                    node.textContent = renamed
                 }
             }
         }
@@ -276,7 +292,7 @@ val installAlongsidePatch = patch(
 
             for (method in classDef.methods) {
                 val implementation = method.implementation ?: continue
-                val edits = mutableListOf<Triple<Int, Int, String>>()
+                val edits = mutableListOf<Triple<Int, Int, Pair<Boolean, String>>>()
 
                 implementation.instructions.forEachIndexed { index, instruction ->
                     if (instruction.opcode != Opcode.CONST_STRING &&
@@ -287,7 +303,8 @@ val installAlongsidePatch = patch(
                     val value = ((instruction as ReferenceInstruction).reference as? StringReference)?.string
                         ?: return@forEachIndexed
                     val replacement = mapAuthorityString(value) ?: return@forEachIndexed
-                    edits += Triple(index, (instruction as OneRegisterInstruction).registerA, replacement)
+                    val jumbo = instruction.opcode == Opcode.CONST_STRING_JUMBO
+                    edits += Triple(index, (instruction as OneRegisterInstruction).registerA, jumbo to replacement)
                 }
                 if (edits.isEmpty()) continue
 
@@ -297,8 +314,10 @@ val installAlongsidePatch = patch(
                     it.name == method.name && it.returnType == method.returnType &&
                         it.parameterTypes.map { type -> type.toString() } == signature
                 }
-                for ((index, register, replacement) in edits) {
-                    mutableMethod.replaceInstruction(index, "const-string v$register, \"$replacement\"")
+                for ((index, register, target) in edits) {
+                    val (jumbo, replacement) = target
+                    val op = if (jumbo) "const-string/jumbo" else "const-string"
+                    mutableMethod.replaceInstruction(index, "$op v$register, \"${escapeSmaliString(replacement)}\"")
                 }
             }
         }

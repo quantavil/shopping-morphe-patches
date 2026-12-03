@@ -32,6 +32,8 @@ public class AmazonSortScriptTest {
         for (String id : new String[]{"morphe-fab", "morphe-menu", "morphe-ranked-panel"}) {
             assertTrue(id, JS.contains("'" + id + "'"));
         }
+        assertTrue(JS.contains("function compactRow("));
+        assertTrue(JS.contains("'Ranked list'"));
         // The old stack of four pills is gone.
         assertFalse(JS.contains("morphe-sort-ratings"));
     }
@@ -40,6 +42,9 @@ public class AmazonSortScriptTest {
     public void rankedListIsASheetWithThumbnailsAndMergedColours() {
         assertTrue(JS.contains("function variantKey("));
         assertTrue(JS.contains("function thumbnail("));
+        assertTrue(JS.contains(".s-product-image-container"));
+        assertTrue(JS.contains("'" + TrashIcon.SVG_PATH + "'"));
+        assertTrue(JS.contains("'aria-label', 'Clear ranked list'"));
         assertTrue(JS.contains("translateY(100%)"));
         assertTrue(JS.contains("' colours merged'"));
     }
@@ -58,8 +63,9 @@ public class AmazonSortScriptTest {
     }
 
     @Test
-    public void offersBothModesTheFilterAndCrossPageLoading() {
-        assertTrue(JS.contains("'count'") && JS.contains("'rating'"));
+    public void offersAllModesTheFilterAndCrossPageLoading() {
+        assertTrue(JS.contains("'count'") && JS.contains("'rating'") && JS.contains("'best'"));
+        assertTrue(JS.contains("function bayes(r, n)"));
         assertTrue(JS.contains("MIN_RATING = 4"));
         assertTrue(JS.contains("credentials: 'include'")); // same-origin, the page's own session
         assertTrue(JS.contains("searchParams.set('page'"));
@@ -90,6 +96,13 @@ public class AmazonSortScriptTest {
         assertTrue(JS.contains("function trendSvg(color, size)"));
         assertTrue(JS.contains("priceHistory(ui.product)"));
         assertTrue(JS.contains("'Price history'"));
+        assertTrue(JS.contains("holdTimer = setTimeout"));
+        assertTrue(JS.contains("function openPdpCard()"));
+        assertTrue(JS.contains("window.MorpheTools"));
+        assertTrue(JS.contains("'" + BookmarkIcon.SVG_PATH + "'"));
+        assertTrue(JS.contains("'Saved list'"));
+        assertTrue(JS.contains("'Settings'"));
+        assertTrue(JS.contains("https://pricehistoryapp.com/amazon-price-history"));
         assertFalse(JS.contains("\\\\/(?:dp"));
     }
 }

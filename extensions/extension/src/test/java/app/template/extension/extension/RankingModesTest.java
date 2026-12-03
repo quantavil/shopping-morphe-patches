@@ -118,11 +118,16 @@ public class RankingModesTest {
 
     @Test
     public void storeDedupesAndKeepsTheCopyThatKnowsMore() {
-        RankedStore.add(p("a", -1, -1), 1000);
-        RankedStore.add(p("a", 4.4, 300), 2000); // a later page fills in the rating
-        RankedStore.add(p("a", -1, -1), 3000);   // ...and an emptier copy never erases it
+        RankedStore.add(new Product("a", "Shoe", 499, 4.4, -1, "https://example.test/a", null), 1000);
+        RankedStore.add(new Product("a", "Product", -1, -1, 300, null, "https://img.test/a.jpg"), 2000);
+        RankedStore.add(new Product("a", "", -1, -1, -1, null, null), 3000);
         assertEquals(1, RankedStore.size());
-        assertEquals(4.4, RankedStore.snapshot().get(0).rating, 0);
+        Product merged = RankedStore.snapshot().get(0);
+        assertEquals("Shoe", merged.title);
+        assertEquals(499, merged.price, 0);
+        assertEquals(4.4, merged.rating, 0);
+        assertEquals(300, merged.count);
+        assertEquals("https://img.test/a.jpg", merged.imageUrl);
     }
 
     @Test
@@ -394,5 +399,32 @@ public class RankingModesTest {
         assertEquals("Brand c Heels for women", c.title);
         assertEquals(599, c.price, 0); // the selling price (500 + 'c'), not the 1,999 MRP
         assertEquals("https://www.flipkart.com/product/p/item?pid=c", c.url);
+    }
+
+    @Test
+    public void listingSorterClampsOutOfRangeRatingsInRewriteList() throws Exception {
+        SortState.forTest(RATING, true, false);
+        JSONArray items = new JSONArray()
+            .put(new JSONObject().put("id", "over").put("rating", 7.2).put("count", 50))
+            .put(new JSONObject().put("id", "zero").put("rating", 0).put("count", 50))
+            .put(new JSONObject().put("id", "valid2").put("rating", 4.2).put("count", 20))
+            .put(new JSONObject().put("id", "valid1").put("rating", 4.5).put("count", 10))
+            .put(new JSONObject().put("id", "low").put("rating", 3.5).put("count", 900));
+        ListingSorter.Rules rules = new ListingSorter.Rules() {
+            @Override public boolean isProduct(JSONObject item) { return true; }
+            @Override public int ratingCount(JSONObject item) { return item.optInt("count", -1); }
+            @Override public double rating(JSONObject item) { return item.optDouble("rating", -1); }
+            @Override public Product describe(JSONObject item) {
+                return new Product(item.optString("id"), "t", 1, rating(item), ratingCount(item), null, null);
+            }
+            @Override public boolean isAd(JSONObject item) { return false; }
+        };
+        JSONArray out = ListingSorter.rewriteList(items, rules, new ListingSorter.Stats());
+        // low (3.5) is dropped by 4★+; valid1 (4.5), valid2 (4.2) beat clamped over/zero (-1).
+        assertEquals(4, out.length());
+        assertEquals("valid1", out.getJSONObject(0).getString("id"));
+        assertEquals("valid2", out.getJSONObject(1).getString("id"));
+        assertEquals("over", out.getJSONObject(2).getString("id"));
+        assertEquals("zero", out.getJSONObject(3).getString("id"));
     }
 }

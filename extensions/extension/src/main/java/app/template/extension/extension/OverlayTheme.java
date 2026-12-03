@@ -97,4 +97,160 @@ final class OverlayTheme {
         d.setColor(color);
         return d;
     }
+
+    static android.widget.TextView text(Context context, int sp, boolean bold, int color) {
+        android.widget.TextView tv = new android.widget.TextView(context);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        tv.setTextColor(color);
+        if (bold) tv.setTypeface(null, android.graphics.Typeface.BOLD);
+        return tv;
+    }
+
+    static android.view.View divider(Context context, OverlayTheme theme) {
+        android.view.View v = new android.view.View(context);
+        v.setBackgroundColor(theme.stroke);
+        return v;
+    }
+
+    static android.widget.TextView closeButton(Context context, OverlayTheme theme, final Runnable onClose) {
+        android.widget.TextView close = text(context, 18, false, theme.subtle);
+        close.setText("✕");
+        close.setGravity(android.view.Gravity.CENTER);
+        close.setOnClickListener(new android.view.View.OnClickListener() {
+            @Override public void onClick(android.view.View v) { onClose.run(); }
+        });
+        return close;
+    }
+
+    static android.widget.TextView segmentChip(Context context, String label) {
+        android.widget.TextView tv = text(context, 12, true, 0);
+        tv.setText(label);
+        tv.setGravity(android.view.Gravity.CENTER);
+        tv.setPadding(dp(context, 8), dp(context, 8), dp(context, 8), dp(context, 8));
+        return tv;
+    }
+
+    static void styleSegmentChip(Context context, android.widget.TextView tv, OverlayTheme theme, boolean on) {
+        tv.setBackground(round(dp(context, 8), on ? theme.accent : 0x00000000));
+        tv.setTextColor(on ? theme.onAccent : theme.subtle);
+    }
+
+    static android.widget.LinearLayout sheetHeader(android.app.Activity activity, OverlayTheme theme,
+                                                   android.widget.TextView title,
+                                                   android.widget.TextView subtitle,
+                                                   android.view.View trailing) {
+        android.widget.LinearLayout top = new android.widget.LinearLayout(activity);
+        top.setOrientation(android.widget.LinearLayout.VERTICAL);
+        android.view.View handle = new android.view.View(activity);
+        handle.setBackground(round(dp(activity, 2), theme.stroke));
+        android.widget.LinearLayout.LayoutParams hlp =
+            new android.widget.LinearLayout.LayoutParams(dp(activity, 36), dp(activity, 4));
+        hlp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        hlp.topMargin = dp(activity, 10);
+        top.addView(handle, hlp);
+
+        android.widget.LinearLayout header = new android.widget.LinearLayout(activity);
+        header.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(activity, 20), dp(activity, 8), dp(activity, 8), dp(activity, 4));
+        android.widget.LinearLayout titles = new android.widget.LinearLayout(activity);
+        titles.setOrientation(android.widget.LinearLayout.VERTICAL);
+        titles.addView(title);
+        if (subtitle != null) titles.addView(subtitle);
+        header.addView(titles, new android.widget.LinearLayout.LayoutParams(
+            0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (trailing != null) header.addView(trailing);
+        top.addView(header);
+        return top;
+    }
+
+    static void attachSheetDragDismiss(final android.app.Activity activity,
+                                       final android.app.Dialog dialog,
+                                       final android.view.View sheet,
+                                       android.view.View handleArea) {
+        final float closeAt = dp(activity, 110);
+        handleArea.setOnTouchListener(new android.view.View.OnTouchListener() {
+            private float downY;
+
+            @Override public boolean onTouch(android.view.View v, android.view.MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case android.view.MotionEvent.ACTION_DOWN:
+                        downY = e.getRawY();
+                        return true;
+                    case android.view.MotionEvent.ACTION_MOVE:
+                        sheet.setTranslationY(Math.max(0, e.getRawY() - downY));
+                        return true;
+                    case android.view.MotionEvent.ACTION_UP:
+                        if (sheet.getTranslationY() > closeAt) dialog.dismiss();
+                        else sheet.animate().translationY(0).setDuration(150).start();
+                        return true;
+                    case android.view.MotionEvent.ACTION_CANCEL:
+                        sheet.animate().translationY(0).setDuration(150).start();
+                        return true;
+                    default:
+                        return true;
+                }
+            }
+        });
+    }
+
+    static android.app.Dialog newBottomSheetDialog(android.app.Activity activity, OverlayTheme theme,
+                                                   android.widget.LinearLayout sheet) {
+        android.app.Dialog dialog = new android.app.Dialog(activity);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        dialog.setCanceledOnTouchOutside(true);
+        GradientDrawable sheetBg = new GradientDrawable();
+        float r = dp(activity, 20);
+        sheetBg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        sheetBg.setColor(theme.surface);
+        sheet.setBackground(sheetBg);
+        sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
+        return dialog;
+    }
+
+    static void showBottomSheetWindow(android.app.Activity activity, android.app.Dialog dialog,
+                                      float heightFraction, boolean adjustableInput) {
+        dialog.show();
+        android.view.Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            w.setGravity(android.view.Gravity.BOTTOM);
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            w.setDimAmount(0.45f);
+            if (adjustableInput) {
+                w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            }
+            int height = heightFraction > 0
+                ? Math.round(activity.getResources().getDisplayMetrics().heightPixels * heightFraction)
+                : android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+            w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, height);
+        }
+    }
+
+    static boolean copyToClipboard(Context context, String label, String text) {
+        if (context == null || text == null) return false;
+        try {
+            android.content.ClipboardManager cb =
+                (android.content.ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cb == null) return false;
+            cb.setPrimaryClip(android.content.ClipData.newPlainText(label, text));
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    static android.widget.ScrollView cappedScrollView(Context context, final int maxDp) {
+        return new android.widget.ScrollView(context) {
+            @Override protected void onMeasure(int w, int h) {
+                int maxPx = dp(getContext(), maxDp);
+                int mode = MeasureSpec.getMode(h);
+                int size = MeasureSpec.getSize(h);
+                int capped = mode == MeasureSpec.UNSPECIFIED
+                    ? MeasureSpec.makeMeasureSpec(maxPx, MeasureSpec.AT_MOST)
+                    : MeasureSpec.makeMeasureSpec(Math.min(size, maxPx), MeasureSpec.AT_MOST);
+                super.onMeasure(w, capped);
+            }
+        };
+    }
 }

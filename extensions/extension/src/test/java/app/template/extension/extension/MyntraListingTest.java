@@ -15,6 +15,7 @@ public class MyntraListingTest {
 
     @Before
     public void bothTogglesOn() {
+        RankedStore.clear();
         SortState.forTest(true, true);
     }
 
@@ -91,12 +92,42 @@ public class MyntraListingTest {
     }
 
     @Test
-    public void nonJsonAndSmallBodiesPassThrough() {
+    public void nonJsonAndSmallBodiesPassThroughAndLeadingWhitespaceJsonWorks() throws Exception {
         byte[] small = "{\"a\":1}".getBytes(StandardCharsets.UTF_8);
         assertSame(small, MyntraListing.processBytes(small));
+        byte[] spaced = ("   \n" + page()).getBytes(StandardCharsets.UTF_8);
+        byte[] out = MyntraListing.processBytes(spaced);
+        assertEquals("3,2,b1,4", ids(new JSONObject(new String(out, StandardCharsets.UTF_8)).getJSONArray("components")));
         byte[] png = new byte[5000];
         png[0] = (byte) 0x89;
         assertSame(png, MyntraListing.processBytes(png));
         assertArrayEquals(null, MyntraListing.processBytes(null));
+    }
+
+    @Test
+    public void legacyZeroRatingCountAbsoluteUrlAndNonListingGuard() throws Exception {
+        JSONObject legacyData = new JSONObject().put("productId", 42)
+            .put("ratingCount", 0)
+            .put("landingPageUrl", "https://www.myntra.com/shoes/42?src=feed")
+            .put("brand", "Nike")
+            .put("name", "Running Shoes");
+        JSONObject legacyTile = new JSONObject().put("id", "42").put("itemType", "WIDGET")
+            .put("itemData", new JSONObject().put("widgetType", "PRODUCT_TILE").put("data", legacyData));
+        JSONObject nonListing = new JSONObject()
+            .put("paginationContext", new JSONObject().put("pageNum", 1).put("pageSize", 20))
+            .put("components", new JSONArray().put(legacyTile).put(tile(99, "100", false)));
+
+        String out = MyntraListing.process(nonListing.toString());
+        // Not a listing (no filterOptions and no recent listing): pageSize untouched and RankedStore stays empty.
+        assertEquals(20, new JSONObject(out).getJSONObject("paginationContext").getInt("pageSize"));
+        assertEquals(0, RankedStore.size());
+
+        // As a real listing, legacy ratingCount == 0 normalizes to -1 and absolute URL strips query only.
+        nonListing.put("filterOptions", new JSONArray());
+        MyntraListing.process(nonListing.toString());
+        Product p42 = null;
+        for (Product p : RankedStore.snapshot()) if ("42".equals(p.id)) p42 = p;
+        assertEquals(-1, p42.count);
+        assertEquals("https://www.myntra.com/shoes/42", p42.url);
     }
 }

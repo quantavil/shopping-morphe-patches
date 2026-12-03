@@ -66,18 +66,33 @@ final class ImageLoader {
     private static Bitmap fetch(String url, int targetW, int targetH) {
         HttpURLConnection conn = null;
         try {
-            conn = (HttpURLConnection) new URL(url).openConnection();
-            conn.setConnectTimeout(8000);
-            conn.setReadTimeout(8000);
-            if (conn.getResponseCode() != 200) return null;
-            byte[] data = read(conn.getInputStream());
-            if (data == null) return null;
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
-            BitmapFactory.Options opts = new BitmapFactory.Options();
-            opts.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, targetW, targetH);
-            return BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+            String current = url;
+            for (int hop = 0; hop < 4; hop++) {
+                conn = (HttpURLConnection) new URL(current).openConnection();
+                conn.setConnectTimeout(8000);
+                conn.setReadTimeout(8000);
+                conn.setInstanceFollowRedirects(false);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36");
+                int code = conn.getResponseCode();
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    String next = conn.getHeaderField("Location");
+                    conn.disconnect();
+                    conn = null;
+                    if (next == null || next.isEmpty()) return null;
+                    current = new URL(new URL(current), next).toString();
+                    continue;
+                }
+                if (code != 200) return null;
+                byte[] data = read(conn.getInputStream());
+                if (data == null) return null;
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, targetW, targetH);
+                return BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+            }
+            return null;
         } catch (Throwable t) {
             return null;
         } finally {
@@ -87,12 +102,12 @@ final class ImageLoader {
 
     private static byte[] read(InputStream in) throws java.io.IOException {
         try {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ByteArrayOutputStream out = new ByteArrayOutputStream(16384);
             byte[] buf = new byte[8192];
             int n;
             while ((n = in.read(buf)) > 0) {
+                if (out.size() + n > MAX_BYTES) return null;
                 out.write(buf, 0, n);
-                if (out.size() > MAX_BYTES) return null;
             }
             return out.toByteArray();
         } finally {
@@ -100,11 +115,15 @@ final class ImageLoader {
         }
     }
 
-    /** The largest power-of-two shrink that still leaves the image at least the target size. */
-    static int sampleSize(int width, int height, int targetW, int targetH) {
+    /** The largest power-of-two shrink that leaves both dimensions >= target, capping extreme aspect ratios. */
+    static int sampleSize(int width, int height, int targetW, int heightTarget) {
         int sample = 1;
-        if (width <= 0 || height <= 0 || targetW <= 0 || targetH <= 0) return sample;
-        while (width / (sample * 2) >= targetW && height / (sample * 2) >= targetH) sample *= 2;
+        if (width <= 0 || height <= 0 || targetW <= 0 || heightTarget <= 0) return sample;
+        int maxCap = Math.max(targetW, heightTarget) * 4;
+        while ((width / (sample * 2) >= targetW && height / (sample * 2) >= heightTarget)
+            || width / sample > maxCap || height / sample > maxCap) {
+            sample *= 2;
+        }
         return sample;
     }
 }

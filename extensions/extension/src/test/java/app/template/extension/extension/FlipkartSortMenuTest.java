@@ -105,4 +105,14 @@ public class FlipkartSortMenuTest {
         FlipkartSortMenu.onPageUri("/search?q=x&sort=popularity");
         assertEquals(SortState.Mode.RATING, SortState.mode());
     }
+
+    @Test
+    public void bestModeKeepsServersOwnSelectionUntouched() throws Exception {
+        SortState.forTest(SortState.Mode.BEST, false, false);
+        JSONArray c = cards(FlipkartSortMenu.rewriteResponse(response()));
+        assertEquals(true, c.getJSONObject(0).getJSONObject("value").getJSONObject("SelectionViewData_0")
+            .getJSONObject("value").getBoolean("defaultSelected"));
+        assertEquals(false, c.getJSONObject(3).getJSONObject("value").getJSONObject("SelectionViewData_0")
+            .getJSONObject("value").getBoolean("defaultSelected"));
+    }
 }

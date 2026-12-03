@@ -27,127 +27,100 @@
 | <img src="assets/myntra.jpg" width="32" alt=""> | **Myntra** | `com.myntra.android` | 4.2611.16 |
 | <img src="assets/meesho.jpg" width="32" alt=""> | **Meesho** | `com.meesho.supply` | 30.2 |
 
-Amazon Shopping (the global app) is not supported. Original apps ship as split APKs: patch from an `.xapk`, or let Morphe Manager merge them.
+Amazon Shopping (global) is not supported. All four apps ship as split APKs: patch from an `.xapk`, or let Morphe Manager merge them.
 
 ## Features
 
-- **Sort by rating count**: *Most rated*, *Top rated* and *Best rated* (Bayesian, so 5.0 from three ratings doesn't beat 4.5 from twenty thousand). Unrated products go last.
-- **4★+ filter**: unrated products stay, since they are unknown, not "below 4".
-- **Hide ads**: sponsored products and ad widgets are removed.
-- **Ranked list**: every product from every page you loaded, in one sheet with thumbnail, price, rating and count. Colour variants are merged.
-- **Price history**: a trend-line button opens the product in the [Price History](https://pricehistoryapp.com/) app. On a product page the floating button itself turns into it.
-- **Floating button**: draggable, remembers its place, takes each app's colour and theme.
-- **Block analytics** (separate patch, Flipkart, Myntra, Meesho): Firebase, Crashlytics, AppsFlyer and Facebook App Events off.
-- **Install alongside original**: the patched app is its own copy (`<App> Morphe`); your original and its data stay untouched.
+- **Sort by rating count:** *Most rated*, *Top rated*, and *Best rated* (Bayesian average, so 5.0 from three ratings doesn't beat 4.5 from twenty thousand). Unrated products go last.
+- **4★+ filter:** hides items rated below 4.0 while keeping unrated ones.
+- **Hide ads:** removes sponsored products and ad widgets.
+- **Ranked list:** one sheet holding every product seen across pages with thumbnails, prices, ratings, and counts. Colour variants are merged.
+- **Price history:** a trend-line button on every Ranked row—and on the floating button inside product pages—opens the product in [Price History](https://pricehistoryapp.com/).
+- **Floating button:** draggable, remembers its position, adapts to each app's brand colour and light/dark theme, and has a coloured ring so it stays visible on white pages.
+- **Block analytics** (Flipkart, Myntra, Meesho): disables Firebase Analytics, Crashlytics, Performance, AppsFlyer, and Facebook App Events.
+- **Install alongside original:** builds a separate copy (`<App> Morphe`) so your original app and data stay untouched.
 
-None of these apps can sort by *how many* people rated a product. Amazon's "Avg. Customer Review" is a blended ranking and Flipkart's "Popularity" is an opaque heuristic. These patches add a true descending sort by the **number** of ratings or the **average** rating, plus the extras above.
+## Using it
 
-## The Morphe button
+### The floating button
 
-On a listing screen a round button sits at the screen edge, with a thin ring in the app's colour so it never blends into a white page. Drag it anywhere and it remembers its place. It takes each app's brand colour and follows the app's own light or dark theme.
-
-**On a product page the button becomes a trend line.** Tap it to open that product's price history. Press and hold it to get the sort menu instead. Back returns to the sort button.
-
-Tap it for the menu:
+On listing screens, a round sort button sits at the edge of the screen. Tap it for the menu:
 
 | Row | What it does |
 |---|---|
-| **Sort · off / most / top / best rated** | Cycles the order of every page loaded *after* you tap. |
+| **Sort · off / most / top / best rated** | Re-orders every page loaded after you tap (or live on Amazon). |
 | **4★+ only** | Hides products rated below 4.0. |
-| **Hide ads** | Removes sponsored products. |
-| **Ranked list · N** | Opens the Ranked sheet with all N products seen so far. |
+| **Hide ads** | Drops sponsored cards and ad carousels. |
+| **Ranked list · N** | Opens the cross-page Ranked sheet. |
 
-Everything starts off and is remembered.
+**On a product page, the button turns into a trend line.** Tap it to open that product's price history, or press and hold to open the sort menu instead. Back restores the sort button.
 
 ### The Ranked sheet
 
-Each page is sorted as it arrives, so on its own a well-rated item on page 3 can't move above page 1. The Ranked sheet fixes that: it holds every product seen so far, ordered by *Most rated*, *Top rated* or *Best rated* (with the 4★+ filter), and tapping a row opens the product in the app.
+Each page is sorted as it arrives, so a popular item on page 3 cannot jump above page 1 on its own. The Ranked sheet collects every organic product seen so far into one list and opens any row inside the app.
 
-- **Clear** starts over. The list also resets after 20 minutes without a new page, and shows at most 300 rows.
-- **Amazon** can also **load 5 more result pages** itself (it runs in a WebView, so it fetches with the page's own session).
-- **Flipkart, Myntra and Meesho** hold the pages *you scroll to*: their next-page requests carry private cursors that can't be replayed safely. To make each page's sort cover more, Meesho asks for 100 items per page and Myntra for 60 while a sort is on.
-
-The numbers are each app's own; the list is not a verdict on the product.
+- **Flipkart, Myntra, and Meesho:** keeps up to 3,000 products in memory across pages, resets after 20 minutes without a new listing, and closes with Back, dragging down, or tapping outside. While a sort is on, Meesho requests 100 items per page and Myntra requests 60.
+- **Amazon India:** collects products per search query, shows the top 300 rows, and can **Load 5 pages** directly using the page's own session. Close it with `✕`, dragging the header down, or tapping the dimmed backdrop.
 
 ### Price history
 
-Each Ranked row has a trend-line button. It shares the product link to the **Price History** Android app (`in.pricehistory.app`), which shows the price chart, and its price-drop tracking.
+Tapping a trend-line button shares the product link to the **Price History** Android app (`in.pricehistory.app`). If that app isn't installed, the link is copied to your clipboard and the matching store page opens on `pricehistoryapp.com` (Meesho: home page).
 
-- Without that app installed, the link is copied, the site's page for the store opens (Meesho: the home page), and you paste it into the box.
-- On a product page, the floating button is the shortcut (see above).
-- Price History has no public link format that takes a product, and its site checks requests with a signed header, so the patch hands the link over the app's share target instead of calling the site.
-- On Amazon the button works from the second page you open after the patch loads; on the first, it copies the link.
+- On Amazon's first page load after the patch initializes, the native share bridge isn't attached yet, so it copies the link and opens the site; from the second page onward it opens the Price History app directly.
 
-### In each app's Sort menu
+### Native Sort menus
+
+The patch also adds **Most rated** and **Top rated** (and **Best rated** on Amazon) to each app's own Sort menu:
 
 | App | Where |
 |---|---|
 | Amazon India | Filters → **Sort by** |
 | Flipkart | **Sort & Filter** → **Sort** tab |
-| Myntra | the **Sort** sheet at the bottom |
-| Meesho | the **Sort** sheet |
+| Myntra | Bottom **Sort** sheet |
+| Meesho | **Sort** sheet |
 
-The servers can't sort by rating count, so choosing one loads the app's default order and the page is ranked on the phone. Picking any other sort turns the mode back off. Flipkart caches its Filters page: if the new entries don't show after an update, clear the app's data.
+Picking another sort turns our mode back off. If Flipkart's cached Filters page hides the new entries after an update, clear the app's data.
 
 ## Install
 
-1. Open **Morphe Manager** → **Settings → Patch sources**.
-2. Add `https://github.com/quantavil/shopping-morphe-patches` (or tap the badge at the top).
-3. Pick the app, enable **Sort by number of ratings**, and build.
+1. Open **Morphe Manager** → **Settings → Patch sources** and add `https://github.com/quantavil/shopping-morphe-patches` (or tap the badge above).
+2. Select the app, enable **Sort by number of ratings** (and optionally **Block analytics and tracking**), and patch from its `.xapk`.
 
-### Block analytics and tracking
+### Optional patches
 
-An optional patch for Flipkart, Myntra and Meesho. It sets the SDKs' own manifest switches (analytics, advertising-ID, Crashlytics and Performance collection, Facebook auto-init and auto-logging) to off, and turns the reporting methods of Firebase Analytics, Crashlytics, AppsFlyer and Facebook App Events into no-ops. SDKs an app does not ship are skipped, so it works across versions. Shopping, sign-in, payments and push notifications are not touched.
-
-- It does not reach an app's own in-house analytics (Flipkart's, for example), and Amazon is not covered because it uses no third-party analytics SDK.
-- Crashlytics' native crash handler still loads, but it has collection turned off and uploads nothing.
-- Verified on a device: Myntra logs `App measurement disabled via the manifest`.
-
-### Next to the original app
-
-**Install alongside original** is on by default. The copy gets its own package and name, for example **Myntra Morphe** (`com.myntra.android.morphe`), so you never have to uninstall the original (which would erase its data).
-
-- It renames the package, provider authorities and custom permissions, relabels the launcher, and rewrites code and font resources that hard-code the old authorities.
-- Options: *Package name suffix* (default `morphe`) and *App name* (default `<App> Morphe`). Every copy installed on one device needs its own suffix.
-- Turn it off to replace the original app instead. Don't combine it with Morphe's own "Clone app" patch.
-- Push notifications and sign-in options tied to the original package or signature (such as Google sign-in) may not work in the copy.
-- Coming from a pre-1.0 build? Those copies used `.sorted` / `<App> Sorted`. They are separate apps: the new copy installs beside them and you can remove the old one.
+- **Block analytics and tracking** (Flipkart, Myntra, Meesho): disables third-party SDK manifest flags and turns reporting methods of Firebase Analytics, Crashlytics, AppsFlyer, and Facebook App Events into no-ops. Shopping, sign-in, payments, and push notifications are untouched. First-party in-house telemetry is not covered.
+- **Install alongside original** (on by default): renames the package (`<package>.morphe`), launcher label (`<App> Morphe`), authorities, permissions, and font provider references. Don't combine with Morphe's built-in "Clone app" patch; push notifications and signature-locked sign-ins (like Google Sign-In) may not work in the renamed copy.
 
 ## How it works
 
-The patches hook each app at the point where a listing arrives, and ship a small Java extension that runs inside the patched app.
-
-| App | Hook |
+| App | Mechanism |
 |---|---|
-| **Amazon India** | A WebView `onPageFinished` hook injects a script (`AmazonSortScript`) that reads each result card's rating and count, re-orders the cards, hides sponsored ones, and draws the button, menu and sheet in the page. |
-| **Flipkart** | The base mapi Gson converter and the React Native `NetworkCaller` callbacks hand each ATLAS response to `SortByRatingsHelper`, which sorts every product row and drops ad cards and widgets before the app reads it. |
-| **Myntra** | The layout engine and the other places Myntra gives listing JSON to React Native are rewritten: `PRODUCT_TILE` / `PRODUCT_TILE_V2` tiles are sorted by `ratingInfo.count` and tiles with an `adLabel` are removed. |
-| **Meesho** | The body at the top of Retrofit's `MoshiResponseBodyConverter.convert` is rewritten: `catalogs[]` / `products[]` are sorted by `catalog_reviews_summary.rating_count` and ad catalogs are removed. |
+| **Amazon India** | `onPageFinished` / `onFragmentPostShown` injects `AmazonSortScript` into the WebView to sort/filter DOM cards and render the UI. |
+| **Flipkart** | Hooks the mapi Gson converter and React Native `NetworkCaller` callbacks; `SortByRatingsHelper` rewrites ATLAS `slots` before parsing. |
+| **Myntra** | Hooks `LayoutEngineModule`, `APIRequest`, and `BlobModule`; `MyntraListing` rewrites `PRODUCT_TILE` / `PRODUCT_TILE_V2` payloads. |
+| **Meesho** | Hooks Retrofit's `MoshiResponseBodyConverter` and `CatalogsRequestBody`; `MeeshoListing` rewrites search/catalog responses. |
 
-Flipkart, Myntra and Meesho also feed every page that goes by into `RankedStore` (in memory, de-duplicated, bounded) whether or not a toggle is on, so the Ranked sheet is already filled when you open it. The overlay (`SortOverlay`, `RankedPanel`, `OverlayTheme`, `ImageLoader`, `PriceHistory`) is built in code and shared by those three; the ordering rules live in `Ranker`.
+Flipkart, Myntra, and Meesho share one programmatic Android view layer (`SortOverlay`, `RankedPanel`, `SettingsSheet`, `PdpToolsSheet`, `OverlayTheme`, `ImageLoader`, `PriceHistory`, `ProductPage`, `Ranker`, `SavedStore`, `AiSettings`, `AiClient`) with zero bundled resources.
 
 ## Tested on
 
-Driven end to end on a Motorola edge 50 fusion (Android 16): **Myntra 4.2611.16**, **Flipkart 9.16**, **Meesho 30.2** and **Amazon India 32.20.2.300**, each patched with this bundle and installed next to the original. Earlier versions were checked on a Redmi 3S (Android 13).
+Driven on a Motorola edge 50 fusion (Android 16) across **Amazon India 32.20.2.300**, **Flipkart 9.16**, **Myntra 4.2611.16**, and **Meesho 30.2**, installed alongside the originals.
 
 Known rough edges:
-
-- The Back key doesn't close the Ranked sheet; tap outside it.
-- The sheet keeps products from earlier pages, home feed included, until you clear it.
-- On Amazon, *Hide ads*, *4★+* and *Load 5 more pages* were not re-checked in 1.0.0.
-- The product-page trend line was checked end to end on a device in Myntra only. Flipkart's and Meesho's product pages are detected from traffic captured on a device, and Amazon's from the page address; Price History's handling of those links was not confirmed.
+- On Amazon, *Hide ads*, *4★+*, and *Load 5 pages* were not re-checked after 1.0.0; the Ranked sheet is closed via `✕`, drag-down, or backdrop tap rather than Back.
+- The product-page trend line, Saved list, Settings sheet, and PDP Product Tools hold card were verified end to end on device for Flipkart; live BYOK AI calls and Amazon/Myntra/Meesho visual checks are left for manual confirmation on device.
 
 ## Build
 
 ```bash
-# JDK 17+, the Android SDK, and a GitHub token with read:packages (for the Morphe Gradle plugin)
+# JDK 17+, Android SDK, and a GitHub token with read:packages
 export ANDROID_HOME=~/Android/Sdk GITHUB_ACTOR=<user> GITHUB_TOKEN=$(gh auth token)
-./gradlew patches:build                         # → patches/build/libs/patches-<version>.mpp
 ./gradlew :extensions:extension:testDebugUnitTest
+./gradlew patches:build
 ```
 
-Patching an APK, installing it on a phone, verifying it and releasing are covered in **[DEVELOPMENT.md](DEVELOPMENT.md)**.
+See **[DEVELOPMENT.md](DEVELOPMENT.md)** for patching, device verification, debugging, and release steps.
 
 ## License
 
-[GNU General Public License v3.0](LICENSE). The app names and logos belong to their owners and are used here only to say which apps the patches work with. This project is not affiliated with Amazon, Flipkart, Myntra or Meesho.
+[GNU General Public License v3.0](LICENSE). App names and logos belong to their respective owners and are used only to identify supported targets.

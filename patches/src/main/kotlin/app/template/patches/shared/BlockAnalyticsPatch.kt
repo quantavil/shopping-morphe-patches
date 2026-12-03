@@ -58,6 +58,19 @@ private val MANIFEST_FLAGS: Map<String, String> = mapOf(
 private fun Element.androidAttr(name: String): String =
     getAttributeNS(ANDROID_NS, name).ifEmpty { getAttribute("android:$name") }
 
+private fun Element.setAndroidAttr(name: String, value: String) {
+    if (hasAttribute("android:$name") || !hasAttributeNS(ANDROID_NS, name)) {
+        setAttribute("android:$name", value)
+    } else {
+        setAttributeNS(ANDROID_NS, "android:$name", value)
+    }
+}
+
+private fun Element.removeAndroidAttr(name: String) {
+    removeAttribute("android:$name")
+    removeAttributeNS(ANDROID_NS, name)
+}
+
 @Suppress("unused")
 val blockAnalyticsPatch = patch(
     name = "Block analytics and tracking",
@@ -72,18 +85,20 @@ val blockAnalyticsPatch = patch(
     execute {
         document("AndroidManifest.xml").use { doc ->
             val application = doc.getElementsByTagName("application").item(0) as Element
-            val existing = doc.getElementsByTagName("meta-data").let { list ->
-                (0 until list.length).mapNotNull { list.item(it) as? Element }
-            }.associateBy { it.androidAttr("name") }
+            val children = application.childNodes
+            val existing = (0 until children.length)
+                .mapNotNull { children.item(it) as? Element }
+                .filter { it.tagName == "meta-data" }
+                .associateBy { it.androidAttr("name") }
 
             for ((name, value) in MANIFEST_FLAGS) {
                 val element = existing[name] ?: doc.createElement("meta-data").also {
-                    it.setAttribute("android:name", name)
+                    it.setAndroidAttr("name", name)
                     application.appendChild(it)
                 }
                 // A flag the app sets from a resource is replaced by the literal value.
-                element.removeAttribute("android:resource")
-                element.setAttribute("android:value", value)
+                element.removeAndroidAttr("resource")
+                element.setAndroidAttr("value", value)
             }
         }
 

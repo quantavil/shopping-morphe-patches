@@ -12,6 +12,8 @@ public class MeeshoListingTest {
 
     @Before
     public void bothTogglesOn() {
+        RankedStore.clear();
+        ProductPage.clear();
         SortState.forTest(true, true);
     }
 
@@ -113,7 +115,35 @@ public class MeeshoListingTest {
     public void parsesCompactCounts() {
         assertEquals(4700, ListingSorter.parseCountText("| 4.7K+"));
         assertEquals(110000, ListingSorter.parseCountText("1.1L"));
+        assertEquals(12000000, ListingSorter.parseCountText("1.2Cr"));
         assertEquals(12345, ListingSorter.parseCountText("12,345 ratings"));
+        assertEquals(50, ListingSorter.parseCountText("50 left"));
+        assertEquals(10, ListingSorter.parseCountText("10 mins"));
         assertEquals(-1, ListingSorter.parseCountText("no ratings"));
+    }
+
+    @Test
+    public void nonListingFeedsAreUntouchedAndDoNotPolluteRankedStore() throws Exception {
+        String home = new JSONObject().put("catalogFeedType", "for_you").put("feed_name", "for_you")
+            .put("catalogs", new JSONArray().put(catalog(1, 10, false)).put(catalog(2, 500, false))).toString();
+        assertSame(home, MeeshoListing.process(home));
+        assertEquals(0, RankedStore.size());
+
+        String pdp = "{\"products\":[{\"product\":{\"id\":789885314,\"name\":\"handbag\","
+            + "\"catalog_reviews_summary\":{\"rating_count\":16857}},\"catalog\":{\"id\":365487087}}],"
+            + "\"feed_name\":\"recently_viewed\"}";
+        assertSame(pdp, MeeshoListing.process(pdp));
+        assertEquals("https://www.meesho.com/s/p/d29zeq", ProductPage.current());
+
+        String similar = new JSONObject().put("catalogFeedType", "recently_viewed_catalog_recommendation")
+            .put("feed_name", "similar_products")
+            .put("catalogs", new JSONArray().put(catalog(3, 50, false)).put(catalog(4, 900, false))).toString();
+        assertSame(similar, MeeshoListing.process(similar));
+        String rec = new JSONObject().put("catalogFeedType", "catalog_recommendation")
+            .put("feed_name", "catalog_recommendation")
+            .put("catalogs", new JSONArray().put(catalog(5, 60, false)).put(catalog(6, 700, false))).toString();
+        assertSame(rec, MeeshoListing.process(rec));
+        assertEquals("https://www.meesho.com/s/p/d29zeq", ProductPage.current());
+        assertEquals(0, RankedStore.size());
     }
 }

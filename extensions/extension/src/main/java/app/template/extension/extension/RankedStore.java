@@ -24,16 +24,27 @@ final class RankedStore {
     private static final Map<String, Product> sProducts = new LinkedHashMap<>();
     private static long sLastAdd;
 
-    /** Adds (or refreshes) a product. Ads must never be passed in. */
+    /** Adds (or merges) a product. Ads must never be passed in. */
     static synchronized void add(Product p, long nowMs) {
         if (p == null || p.id == null || p.id.isEmpty()) return;
         if (sLastAdd != 0 && nowMs - sLastAdd > IDLE_RESET_MS) sProducts.clear();
         sLastAdd = nowMs;
         Product old = sProducts.get(p.id);
-        // Keep whichever copy knows more (a later page can fill in a missing rating).
-        if (old != null && !(p.hasRating() && !old.hasRating()) && !(p.hasCount() && !old.hasCount())
-            && !(p.imageUrl != null && old.imageUrl == null)) return;
-        if (old == null && sProducts.size() >= MAX_PRODUCTS) {
+        if (old != null) {
+            // Merge so a later copy filling in one missing field never erases another known field.
+            String title = !"Product".equals(p.title) ? p.title : old.title;
+            double price = p.price > 0 ? p.price : old.price;
+            double rating = p.hasRating() ? p.rating : old.rating;
+            int count = p.hasCount() ? p.count : old.count;
+            String url = p.url != null ? p.url : old.url;
+            String img = p.imageUrl != null ? p.imageUrl : old.imageUrl;
+            if (title.equals(old.title) && price == old.price && rating == old.rating
+                && count == old.count && java.util.Objects.equals(url, old.url)
+                && java.util.Objects.equals(img, old.imageUrl)) {
+                return;
+            }
+            p = new Product(p.id, title, price, rating, count, url, img);
+        } else if (sProducts.size() >= MAX_PRODUCTS) {
             // Drop the oldest entry to stay bounded.
             String first = sProducts.keySet().iterator().next();
             sProducts.remove(first);

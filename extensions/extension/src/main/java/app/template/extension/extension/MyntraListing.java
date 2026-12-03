@@ -69,7 +69,10 @@ final class MyntraListing {
                 if (count instanceof String) return ListingSorter.parseCountText((String) count);
             }
             Object legacy = d.opt("ratingCount");
-            if (legacy instanceof Number) return ((Number) legacy).intValue();
+            if (legacy instanceof Number) {
+                int n = ((Number) legacy).intValue();
+                return n > 0 ? n : -1;
+            }
             return -1;
         }
 
@@ -116,7 +119,9 @@ final class MyntraListing {
             if (path.isEmpty()) path = ListingSorter.firstString(d, "landingPageUrl", "url", "link");
             int query = path.indexOf('?');
             if (query >= 0) path = path.substring(0, query);
-            String url = "https://www.myntra.com/" + (path.isEmpty() ? id : path.replaceFirst("^/", ""));
+            String url = path.startsWith("http://") || path.startsWith("https://")
+                ? path
+                : "https://www.myntra.com/" + (path.isEmpty() ? id : path.replaceFirst("^/", ""));
             return new Product(id, title, price, rating(item), ratingCount(item), url,
                 ListingSorter.findImage(d.optJSONObject("productImage") != null ? d.opt("productImage") : d));
         }
@@ -158,7 +163,7 @@ final class MyntraListing {
             // The page echoes its pagination context back on the next fetch:
             // ask for bigger pages while sorting so one sort covers more items.
             boolean bigger = false;
-            JSONObject pagination = root.optJSONObject("paginationContext");
+            JSONObject pagination = listing ? root.optJSONObject("paginationContext") : null;
             if (pagination != null && SortState.sortOn()
                 && pagination.optInt("pageSize", 0) > 0
                 && pagination.optInt("pageSize", 0) < SORT_PAGE_SIZE) {
@@ -176,11 +181,15 @@ final class MyntraListing {
 
     /** Blob path: React Native's fetch stores response bodies as raw bytes. */
     static byte[] processBytes(byte[] body) {
-        if (body == null || body.length < 2000) return body;
+        if (body == null || body.length < 64) return body;
         int i = 0;
-        while (i < body.length && body[i] <= ' ') i++;
+        while (i < body.length) {
+            int b = body[i] & 0xFF;
+            if (b == ' ' || b == '\t' || b == '\n' || b == '\r') i++;
+            else break;
+        }
         if (i >= body.length || body[i] != '{') return body;
-        String in = new String(body, StandardCharsets.UTF_8);
+        String in = new String(body, i, body.length - i, StandardCharsets.UTF_8);
         String out = process(in);
         return out == in ? body : out.getBytes(StandardCharsets.UTF_8);
     }

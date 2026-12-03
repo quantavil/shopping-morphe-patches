@@ -88,4 +88,16 @@ public class MyntraSortMenuTest {
         MyntraSortMenu.onPageRequest("{\"uri\":\"/v3/layout/search/tshirt?sort=price_asc\"}");
         assertEquals(SortState.Mode.COUNT, SortState.mode());
     }
+
+    @Test
+    public void bestModeKeepsServersOwnSelectionUntouched() throws Exception {
+        SortState.forTest(SortState.Mode.BEST, false, false);
+        JSONObject page = page();
+        options(page).getJSONObject(1).put("isApplied", true);
+        MyntraSortMenu.addOptions(page, 0);
+        JSONArray o = options(page);
+        assertEquals(true, o.getJSONObject(1).getBoolean("isApplied"));
+        assertEquals(false, o.getJSONObject(3).getBoolean("isApplied"));
+        assertEquals(false, o.getJSONObject(4).getBoolean("isApplied"));
+    }
 }

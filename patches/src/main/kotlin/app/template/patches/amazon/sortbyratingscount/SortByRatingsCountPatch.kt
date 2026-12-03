@@ -9,8 +9,8 @@ import app.template.patches.shared.HELPER
 @Suppress("unused")
 val amazonSortByRatingsCountPatch = patch(
     name = "Sort by number of ratings",
-    description = "Adds Sort (off / most rated / top rated), 4★+, Hide ads and a 'Ranked' list " +
-        "to Amazon search pages. The ranked list covers every page loaded and can fetch more pages.",
+    description = "Adds Sort (off / most / top / best rated), 4★+, Hide ads, a 'Ranked' list, " +
+        "and Price History lookup to Amazon India search and product pages.",
     default = false,
 ) {
     compatibleWith(AMAZON_IN_COMPATIBILITY)
