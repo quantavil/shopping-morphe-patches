@@ -1,3 +1,9 @@
+## [1.1.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.0.2...v1.1.0) (2026-12-03)
+
+### ✨ New Features
+
+* add Block analytics and tracking patch and a Best rated sort ([cf5be7b](https://github.com/quantavil/shopping-morphe-patches/commit/cf5be7b98d93713de2db31edd7d859ebd4ea414a))
+
 ## [1.0.2](https://github.com/quantavil/shopping-morphe-patches/compare/v1.0.1...v1.0.2) (2026-12-03)
 
 ### 🐛 Bug Fixes

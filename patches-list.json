@@ -1,7 +1,85 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "patches": [
+    {
+      "name": "Block analytics and tracking",
+      "description": "Stops the Firebase Analytics, Crashlytics, Performance, AppsFlyer and Facebook App Events SDKs from collecting or sending anything: usage events, crash reports, advertising-ID reads and install attribution. Shopping, login, payments and push notifications are not touched.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.flipkart.android",
+          "name": "Flipkart",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#2874F0",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "9.16",
+              "versionCodes": {
+                "ARM64_V8A": 3251200,
+                "ARMEABI_V7A": 3251200,
+                "X86_64": 3251200,
+                "X86": 3251200
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "packageName": "com.myntra.android",
+          "name": "Myntra",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#FF3F6C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "4.2611.16",
+              "versionCodes": {
+                "ARM64_V8A": 80110602,
+                "ARMEABI_V7A": 80110602,
+                "X86_64": 80110602,
+                "X86": 80110602
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "packageName": "com.meesho.supply",
+          "name": "Meesho",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#9F2089",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "30.2",
+              "versionCodes": {
+                "ARM64_V8A": 886,
+                "ARMEABI_V7A": 886,
+                "X86_64": 886,
+                "X86": 886
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
       "name": "Install alongside original",
       "description": "Installs the patched app under its own package name and app name, so the original app stays installed. Push notifications and some sign-in options may not work in the separate copy. Disable it to replace the original app instead.",
