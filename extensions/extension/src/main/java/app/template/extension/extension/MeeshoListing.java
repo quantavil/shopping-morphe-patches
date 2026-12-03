@@ -74,6 +74,7 @@ final class MeeshoListing {
 
     static String process(String json) {
         if (json == null || json.length() < 64) return json;
+        ProductPage.onMeeshoResponse(json);
         if (json.indexOf("\"catalogs\"") < 0 && json.indexOf("\"products\"") < 0) return json;
         Diag.dump("meesho", json);
         if (json.indexOf("\"catalog_reviews_summary\"") < 0 && json.indexOf("\"ad\"") < 0) return json;

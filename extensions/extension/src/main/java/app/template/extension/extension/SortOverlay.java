@@ -136,9 +136,11 @@ final class SortOverlay {
         final Runnable refresh = new Runnable() {
             @Override public void run() {
                 if (!fab.isAttachedToWindow()) return;
-                boolean show = SortState.listingRecent();
+                boolean product = ProductPage.current() != null;
+                boolean show = product || SortState.listingRecent();
                 fab.setVisibility(show ? View.VISIBLE : View.GONE);
                 if (!show) menu.setVisibility(View.GONE);
+                fab.setProduct(product);
                 SortState.Mode mode = SortState.mode();
                 fab.setActive(mode != SortState.Mode.OFF || SortState.minFour() || SortState.hideAds());
                 state(sort, theme, mode != SortState.Mode.OFF, mode == SortState.Mode.BEST
@@ -224,6 +226,9 @@ final class SortOverlay {
                     case MotionEvent.ACTION_UP:
                         if (dragging) {
                             savePosition(activity, root, fab);
+                        } else if (ProductPage.current() != null && !longPress(e)) {
+                            // On a product page a tap is the price history; a long press is the menu.
+                            PriceHistory.open(activity, ProductPage.current());
                         } else {
                             boolean open = menu.getVisibility() != View.VISIBLE;
                             menu.setVisibility(open ? View.VISIBLE : View.GONE);
@@ -240,12 +245,55 @@ final class SortOverlay {
             }
         });
 
+        watchBack(activity, fab, refresh);
+
         int size = dp(activity, FAB_DP);
         root.addView(fab, new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.START));
         root.addView(menu, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
         fab.setElevation(dp(activity, 6));
         fab.post(refresh);
+    }
+
+    private static boolean longPress(MotionEvent up) {
+        return up.getEventTime() - up.getDownTime() >= ViewConfiguration.getLongPressTimeout();
+    }
+
+    /**
+     * Leaving a product page with Back sends the app no request, so the Back key is how we learn
+     * of it: it ends product mode. The window's callback is wrapped once and everything else
+     * passes through untouched.
+     */
+    private static void watchBack(Activity activity, final View fab, final Runnable refresh) {
+        try {
+            final android.view.Window window = activity.getWindow();
+            final android.view.Window.Callback original = window.getCallback();
+            if (original == null) return;
+            window.setCallback((android.view.Window.Callback) java.lang.reflect.Proxy.newProxyInstance(
+                original.getClass().getClassLoader(), new Class<?>[]{android.view.Window.Callback.class},
+                new java.lang.reflect.InvocationHandler() {
+                    @Override public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args)
+                            throws Throwable {
+                        if ("dispatchKeyEvent".equals(method.getName()) && args != null && args.length == 1
+                                && args[0] instanceof android.view.KeyEvent) {
+                            android.view.KeyEvent key = (android.view.KeyEvent) args[0];
+                            if (key.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK
+                                    && key.getAction() == android.view.KeyEvent.ACTION_UP
+                                    && ProductPage.current() != null) {
+                                ProductPage.clear();
+                                fab.post(refresh);
+                            }
+                        }
+                        try {
+                            return method.invoke(original, args);
+                        } catch (java.lang.reflect.InvocationTargetException e) {
+                            throw e.getCause() != null ? e.getCause() : e;
+                        }
+                    }
+                }));
+        } catch (Throwable ignored) {
+            // without it, product mode simply lasts until the next page request
+        }
     }
 
     /** Where the button goes by default: the right edge, above the app's bottom bar. */
@@ -322,14 +370,18 @@ final class SortOverlay {
         private final OverlayTheme theme;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean active;
+        private boolean product;
+        private final TrendIcon trend;
 
         Fab(Activity activity, OverlayTheme theme) {
             super(activity);
             this.theme = theme;
+            this.trend = new TrendIcon(theme.accent);
             GradientDrawable bg = new GradientDrawable();
             bg.setShape(GradientDrawable.OVAL);
             bg.setColor(theme.surface);
-            bg.setStroke(1, theme.stroke);
+            // A visible ring in the brand colour: a white button on a white page would vanish.
+            bg.setStroke(dp(activity, 2), theme.accent);
             setBackground(bg);
             setClickable(true);
         }
@@ -341,9 +393,25 @@ final class SortOverlay {
             }
         }
 
+        /** On a product page the button is the price-history trend line instead of the sort glyph. */
+        void setProduct(boolean on) {
+            if (on != product) {
+                product = on;
+                setContentDescription(on ? "Price history" : "Sort and filter");
+                invalidate();
+            }
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
             float u = getResources().getDisplayMetrics().density;
+            if (product) {
+                int size = (int) (24 * u);
+                int l = (getWidth() - size) / 2, t = (getHeight() - size) / 2;
+                trend.setBounds(l, t, l + size, t + size);
+                trend.draw(canvas);
+                return;
+            }
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
             paint.setColor(active ? theme.accent : theme.onSurface);
             float[] widths = {18 * u, 13 * u, 8 * u};

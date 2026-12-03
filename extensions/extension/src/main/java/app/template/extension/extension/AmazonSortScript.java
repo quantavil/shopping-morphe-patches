@@ -297,7 +297,7 @@ final class AmazonSortScript {
 
   var FONT = 'system-ui,-apple-system,Roboto,"Segoe UI",sans-serif';
   var FAB_SIZE = 48, EDGE = 8, MENU_MS = 7000;
-  var ui = { fab: null, menu: null, rows: null, timer: null, dragging: false };
+  var ui = { fab: null, menu: null, rows: null, timer: null, dragging: false, product: null };
 
   function el(tag, css, txt) {
     var e = document.createElement(tag);
@@ -307,6 +307,30 @@ final class AmazonSortScript {
   }
   function tap(node, fn) {
     node.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); fn(e); });
+  }
+
+  // The trend-line glyph, drawn as a vector.
+  function trendSvg(color, size) {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', size);
+    svg.setAttribute('height', size);
+    var line = document.createElementNS(NS, 'path');
+    line.setAttribute('d', 'M3 17l6-6 4 3 8-8M15 6h6v6');
+    line.setAttribute('fill', 'none');
+    line.setAttribute('stroke', color);
+    line.setAttribute('stroke-width', '2');
+    line.setAttribute('stroke-linecap', 'round');
+    line.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(line);
+    return svg;
+  }
+
+  // '/dp/<ASIN>' when the page is a product page, else null.
+  function productPath() {
+    var m = /\\/(?:dp|gp\\/product)\\/([A-Z0-9]{10})(?:[\\/?]|$)/i.exec(location.pathname);
+    return m ? '/dp/' + m[1].toUpperCase() : null;
   }
 
   // Light or dark follows the page the way the app does, not the phone's night mode.
@@ -412,7 +436,8 @@ final class AmazonSortScript {
             x: (parseFloat(f.style.left) || 0) / Math.max(1, window.innerWidth - FAB_SIZE),
             y: (parseFloat(f.style.top) || 0) / Math.max(1, window.innerHeight - FAB_SIZE) }));
         } catch (x) {}
-      } else if (menuOpen()) closeMenu(); else openMenu();
+      } else if (ui.product) priceHistory(ui.product);
+      else if (menuOpen()) closeMenu(); else openMenu();
       ui.dragging = false;
     }
     f.addEventListener('pointerup', up);
@@ -454,6 +479,10 @@ final class AmazonSortScript {
       return b;
     });
     f.appendChild(glyph);
+    f._glyph = glyph;
+    f._trend = trendSvg('#067D62', 24);
+    f._trend.style.display = 'none';
+    f.appendChild(f._trend);
     f._dot = el('div', 'position:absolute;top:4px;right:4px;width:13px;height:13px;border-radius:50%;'
       + 'box-sizing:border-box;display:none');
     f.appendChild(f._dot);
@@ -489,16 +518,22 @@ final class AmazonSortScript {
   }
 
   function render(cards, sorted, hidden, low) {
-    var show = cards.length >= 2;
+    ui.product = productPath();
+    var show = cards.length >= 2 || !!ui.product;
     ensureUi();
     var c = colors(), f = ui.fab, m = ui.menu;
     var active = state.mode !== 'off' || state.four || state.ads;
     f.style.display = show ? 'flex' : 'none';
-    if (!show) closeMenu();
+    if (!show || ui.product) closeMenu();
+    // On a product page the button is the price-history shortcut; elsewhere it is the sort button.
+    f._glyph.style.display = ui.product ? 'none' : 'flex';
+    f._trend.style.display = ui.product ? 'block' : 'none';
+    f.setAttribute('aria-label', ui.product ? 'Price history' : 'Sort and filter');
     f.style.background = c.surface;
-    f.style.border = '1px solid ' + c.stroke;
+    // A ring in the brand colour, so a white button does not vanish on a white page.
+    f.style.border = '2px solid ' + c.accent;
     f._bars.forEach(function (b) { b.style.background = active ? c.accent : c.onSurface; });
-    f._dot.style.display = active ? 'block' : 'none';
+    f._dot.style.display = active && !ui.product ? 'block' : 'none';
     f._dot.style.background = c.accent;
     f._dot.style.border = '2px solid ' + c.surface;
     m.style.background = c.surface;
@@ -621,19 +656,7 @@ final class AmazonSortScript {
     a.appendChild(col);
     var hist = el('span', 'flex:none;margin-left:8px;width:44px;height:44px;border-radius:22px;display:flex;'
       + 'align-items:center;justify-content:center;background:' + c.chip);
-    var NS = 'http://www.w3.org/2000/svg';
-    var svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('width', '22');
-    svg.setAttribute('height', '22');
-    var line = document.createElementNS(NS, 'path');
-    line.setAttribute('d', 'M3 17l6-6 4 3 8-8M15 6h6v6');
-    line.setAttribute('fill', 'none');
-    line.setAttribute('stroke', c.accent);
-    line.setAttribute('stroke-width', '2');
-    line.setAttribute('stroke-linecap', 'round');
-    line.setAttribute('stroke-linejoin', 'round');
-    svg.appendChild(line);
+    var svg = trendSvg(c.accent, 22);
     hist.appendChild(svg);
     hist.setAttribute('role', 'button');
     hist.setAttribute('aria-label', 'Price history');

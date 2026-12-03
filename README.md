@@ -18,22 +18,35 @@
 
 ---
 
-None of these apps can sort by *how many* people rated a product. Amazon's "Avg. Customer Review" is a blended ranking and Flipkart's "Popularity" is an opaque heuristic. These patches add a true descending sort by the **number** of ratings or the **average** rating, plus a few filters and a cross-page **Ranked list**.
+## Supported apps
+
+| | App | Package | Version |
+|---|---|---|---|
+| <img src="assets/amazon.png" width="32" alt=""> | **Amazon India** | `in.amazon.mShop.android.shopping` | 32.20.2.300 |
+| <img src="assets/flipkart.png" width="32" alt=""> | **Flipkart** | `com.flipkart.android` | 9.16 |
+| <img src="assets/myntra.jpg" width="32" alt=""> | **Myntra** | `com.myntra.android` | 4.2611.16 |
+| <img src="assets/meesho.jpg" width="32" alt=""> | **Meesho** | `com.meesho.supply` | 30.2 |
+
+Amazon Shopping (the global app) is not supported. Original apps ship as split APKs: patch from an `.xapk`, or let Morphe Manager merge them.
 
 ## Features
 
-- **Most rated / Top rated / Best rated** sort. Ties are broken by the other number. *Best rated* is a Bayesian average, so 5.0 from three ratings does not beat 4.5 from twenty thousand. Unrated products go last and are never treated as 0.
-- **4★+ only** filter. A product with no rating is unknown, not "below 4", so it stays.
+- **Sort by rating count**: *Most rated*, *Top rated* and *Best rated* (Bayesian, so 5.0 from three ratings doesn't beat 4.5 from twenty thousand). Unrated products go last.
+- **4★+ filter**: unrated products stay, since they are unknown, not "below 4".
 - **Hide ads**: sponsored products and ad widgets are removed.
-- **Ranked list**: one bottom sheet with every product from every page you loaded, with thumbnail, price, rating and rating count. Colour variants of the same style are merged into one row.
-- **In the app's own Sort menu**: *Most rated* and *Top rated* appear next to "Price - low to high".
-- **Price history**: a trend-line button on every Ranked row opens that product in the [Price History](https://pricehistoryapp.com/) app, with its price chart. Works for all four apps.
-- **Block analytics and tracking** (separate patch, Flipkart, Myntra and Meesho): switches off the Firebase Analytics, Crashlytics, Performance, AppsFlyer and Facebook App Events SDKs.
-- **Install alongside original**: the patched app is a separate copy (`<App> Morphe`), so your original app and its data stay untouched.
+- **Ranked list**: every product from every page you loaded, in one sheet with thumbnail, price, rating and count. Colour variants are merged.
+- **Price history**: a trend-line button opens the product in the [Price History](https://pricehistoryapp.com/) app. On a product page the floating button itself turns into it.
+- **Floating button**: draggable, remembers its place, takes each app's colour and theme.
+- **Block analytics** (separate patch, Flipkart, Myntra, Meesho): Firebase, Crashlytics, AppsFlyer and Facebook App Events off.
+- **Install alongside original**: the patched app is its own copy (`<App> Morphe`); your original and its data stay untouched.
+
+None of these apps can sort by *how many* people rated a product. Amazon's "Avg. Customer Review" is a blended ranking and Flipkart's "Popularity" is an opaque heuristic. These patches add a true descending sort by the **number** of ratings or the **average** rating, plus the extras above.
 
 ## The Morphe button
 
-On a listing screen a round button sits at the screen edge. Drag it anywhere and it remembers its place. It appears only while a listing has recently loaded, so product pages stay clean. It takes each app's brand colour and follows the app's own light or dark theme.
+On a listing screen a round button sits at the screen edge, with a thin ring in the app's colour so it never blends into a white page. Drag it anywhere and it remembers its place. It takes each app's brand colour and follows the app's own light or dark theme.
+
+**On a product page the button becomes a trend line.** Tap it to open that product's price history. Press and hold it to get the sort menu instead. Back returns to the sort button.
 
 Tap it for the menu:
 
@@ -61,7 +74,7 @@ The numbers are each app's own; the list is not a verdict on the product.
 Each Ranked row has a trend-line button. It shares the product link to the **Price History** Android app (`in.pricehistory.app`), which shows the price chart, and its price-drop tracking.
 
 - Without that app installed, the link is copied, the site's page for the store opens (Meesho: the home page), and you paste it into the box.
-- On a product page (outside the Ranked sheet) use the app's own **Share** button and pick Price History.
+- On a product page, the floating button is the shortcut (see above).
 - Price History has no public link format that takes a product, and its site checks requests with a signed header, so the patch hands the link over the app's share target instead of calling the site.
 - On Amazon the button works from the second page you open after the patch loads; on the first, it copies the link.
 
@@ -75,17 +88,6 @@ Each Ranked row has a trend-line button. It shares the product link to the **Pri
 | Meesho | the **Sort** sheet |
 
 The servers can't sort by rating count, so choosing one loads the app's default order and the page is ranked on the phone. Picking any other sort turns the mode back off. Flipkart caches its Filters page: if the new entries don't show after an update, clear the app's data.
-
-## Supported apps
-
-| | App | Package | Version |
-|---|---|---|---|
-| <img src="assets/amazon.png" width="32" alt=""> | **Amazon India** | `in.amazon.mShop.android.shopping` | 32.20.2.300 |
-| <img src="assets/flipkart.png" width="32" alt=""> | **Flipkart** | `com.flipkart.android` | 9.16 |
-| <img src="assets/myntra.jpg" width="32" alt=""> | **Myntra** | `com.myntra.android` | 4.2611.16 |
-| <img src="assets/meesho.jpg" width="32" alt=""> | **Meesho** | `com.meesho.supply` | 30.2 |
-
-Amazon Shopping (the global app) is not supported. Original apps ship as split APKs: patch from an `.xapk`, or let Morphe Manager merge them.
 
 ## Install
 
@@ -131,10 +133,9 @@ Driven end to end on a Motorola edge 50 fusion (Android 16): **Myntra 4.2611.16*
 Known rough edges:
 
 - The Back key doesn't close the Ranked sheet; tap outside it.
-- The button can stay on a product page for up to three minutes after a listing.
 - The sheet keeps products from earlier pages, home feed included, until you clear it.
 - On Amazon, *Hide ads*, *4★+* and *Load 5 more pages* were not re-checked in 1.0.0.
-- The trend-line button was checked on a device in Myntra only; Flipkart, Meesho and Amazon use the same code but Price History's handling of their links was not confirmed.
+- The product-page trend line was checked end to end on a device in Myntra only. Flipkart's and Meesho's product pages are detected from traffic captured on a device, and Amazon's from the page address; Price History's handling of those links was not confirmed.
 
 ## Build
 

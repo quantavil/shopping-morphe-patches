@@ -108,6 +108,7 @@ final class MyntraSortMenu {
         if (request == null) return;
         String text = String.valueOf(request);
         if (Diag.ENABLED) SortByRatingsHelper.log("myntra request: " + text);
+        ProductPage.onMyntraRequest(text);
         Matcher m = SORT_PARAM.matcher(text);
         if (!m.find()) return;
         String id = m.group(1);

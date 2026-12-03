@@ -82,4 +82,14 @@ public class AmazonSortScriptTest {
         Files.write(out.toPath(), JS.getBytes(StandardCharsets.UTF_8));
         assertEquals(JS.length(), new String(Files.readAllBytes(out.toPath()), StandardCharsets.UTF_8).length());
     }
+
+    @Test
+    public void aProductPageTurnsTheButtonIntoAPriceHistoryTrendLine() {
+        // product path regex, single-backslashed as the WebView sees it
+        assertTrue(JS.contains("/\\/(?:dp|gp\\/product)\\/([A-Z0-9]{10})(?:[\\/?]|$)/i"));
+        assertTrue(JS.contains("function trendSvg(color, size)"));
+        assertTrue(JS.contains("priceHistory(ui.product)"));
+        assertTrue(JS.contains("'Price history'"));
+        assertFalse(JS.contains("\\\\/(?:dp"));
+    }
 }
