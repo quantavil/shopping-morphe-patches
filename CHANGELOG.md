@@ -1,3 +1,10 @@
+## [1.5.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.4.0...v1.5.0) (2026-12-04)
+
+### ✨ New Features
+
+* keyboard-safe bottom sheets, Load more and Copy JSON in Ranked, @ranked/[@saved](https://github.com/saved) AI scope, early Amazon bridge registration ([15c44b8](https://github.com/quantavil/shopping-morphe-patches/commit/15c44b8c9ba8294d58a69d2bf79523ced8041070))
+* redesign FAB menu, Ranked/Saved switcher, Settings dropdowns, and fix keyboard visibility ([b41fb97](https://github.com/quantavil/shopping-morphe-patches/commit/b41fb97561cf7c3b0986dea5700774339acdc1c8))
+
 ## [1.4.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.3.0...v1.4.0) (2026-12-03)
 
 ### 🐛 Bug Fixes
