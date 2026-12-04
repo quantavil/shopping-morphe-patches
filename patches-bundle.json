@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-04T10:42:45",
-  "description": "## [1.5.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.4.0...v1.5.0) (2026-12-04)\n\n### ✨ New Features\n\n* keyboard-safe bottom sheets, Load more and Copy JSON in Ranked, @ranked/[@saved](https://github.com/saved) AI scope, early Amazon bridge registration ([15c44b8](https://github.com/quantavil/shopping-morphe-patches/commit/15c44b8c9ba8294d58a69d2bf79523ced8041070))\n* redesign FAB menu, Ranked/Saved switcher, Settings dropdowns, and fix keyboard visibility ([b41fb97](https://github.com/quantavil/shopping-morphe-patches/commit/b41fb97561cf7c3b0986dea5700774339acdc1c8))",
-  "download_url": "https://github.com/quantavil/shopping-morphe-patches/releases/download/v1.5.0/patches-1.5.0.mpp",
+  "created_at": "2026-12-04T17:39:54",
+  "description": "## [1.5.1](https://github.com/quantavil/shopping-morphe-patches/compare/v1.5.0...v1.5.1) (2026-12-04)\n\n### 🐛 Bug Fixes\n\n* read Flipkart 9.16 ratingData_N so search sort, 4★+ and Hide ads apply ([ed09516](https://github.com/quantavil/shopping-morphe-patches/commit/ed095164a524565238e69aa53720e278a1dde8a5))\n* stop repeating the brand in Flipkart 9.16 Ranked titles ([30b846d](https://github.com/quantavil/shopping-morphe-patches/commit/30b846d95c8ef18adb9c34dde874b108f7757bdf))",
+  "download_url": "https://github.com/quantavil/shopping-morphe-patches/releases/download/v1.5.1/patches-1.5.1.mpp",
   "signature_download_url": "",
-  "version": "1.5.0"
+  "version": "1.5.1"
 }

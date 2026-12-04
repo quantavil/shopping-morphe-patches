@@ -1,3 +1,10 @@
+## [1.5.1](https://github.com/quantavil/shopping-morphe-patches/compare/v1.5.0...v1.5.1) (2026-12-04)
+
+### 🐛 Bug Fixes
+
+* read Flipkart 9.16 ratingData_N so search sort, 4★+ and Hide ads apply ([ed09516](https://github.com/quantavil/shopping-morphe-patches/commit/ed095164a524565238e69aa53720e278a1dde8a5))
+* stop repeating the brand in Flipkart 9.16 Ranked titles ([30b846d](https://github.com/quantavil/shopping-morphe-patches/commit/30b846d95c8ef18adb9c34dde874b108f7757bdf))
+
 ## [1.5.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.4.0...v1.5.0) (2026-12-04)
 
 ### ✨ New Features
