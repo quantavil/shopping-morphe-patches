@@ -725,7 +725,11 @@ public final class SortByRatingsHelper {
                 continue;
             }
             if (isAdText(text) || text.contains("%") || text.startsWith("|")) continue;
-            if (words < 2) {
+            if (words == 1 && text.regionMatches(true, 0, title, 0, title.length())) {
+                // 9.16 cards print the brand and then a full title that already starts with it.
+                title = text;
+                words++;
+            } else if (words < 2) {
                 title = (title + " " + text).trim();
                 words++;
             }

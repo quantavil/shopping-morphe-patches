@@ -254,4 +254,29 @@ public class FlipkartAtlasTest {
         for (Product x : RankedStore.snapshot()) if ("bigmuscles".equals(x.id)) sawBigmuscles = true;
         assertTrue(sawBigmuscles);
     }
+
+    private static JSONObject text(String t) throws Exception {
+        return new JSONObject().put("value", new JSONObject().put("text", t));
+    }
+
+    @Test
+    public void flipkart916RankedTitleDoesNotRepeatTheBrand() throws Exception {
+        SortState.forTest(SortState.Mode.OFF, false, false);
+        String full = "BIGMUSCLES NUTRITION Premium Gold Whey Protein 1 kg, Kesar Kulfi";
+        JSONObject card = card916("pid1", 4.1, "| 1.2L+", false);
+        JSONObject v = card.getJSONObject("value");
+        v.remove("label_3");
+        v.put("label_0", text("BIGMUSCLES NUTRITION")).put("label_2", text(full))
+            .put("label_3", text("43%")).put("label_4", text("\u20B92,699"))
+            .put("label_5", text("\u20B91,550"))
+            .put("hyperValueTag_0", new JSONObject().put("value",
+                new JSONObject().put("label_0", text("\u20B91,550"))));
+
+        SortByRatingsHelper.processFlipkartResponseJson(feed(row916(card, card916("x", 4.0, "| 9", false))));
+
+        Product described = null;
+        for (Product x : RankedStore.snapshot()) if ("pid1".equals(x.id)) described = x;
+        assertEquals(full, described.title);
+        assertEquals(1550.0, described.price, 0);
+    }
 }
