@@ -199,11 +199,11 @@ public final class SortByRatingsHelper {
 
         // New ATLAS search/browse feed: products live in rows
         // (RESPONSE.slots[].widget.data.dlsData.{horizontalListData_0,gridData_0}.value),
-        // each card carrying ratingData_0.reviewText ("| 4.7K+") and an ad
+        // each card carrying ratingData_N.reviewText ("| 4.7K+") and an ad
         // badge in tagData_0 ("AD" / "Sponsored").
         boolean atlas = (json.indexOf("\"horizontalListData_0\"") >= 0
             || json.indexOf("\"gridData_0\"") >= 0)
-            && json.indexOf("\"ratingData_0\"") >= 0;
+            && hasRatingData(json);
         if (atlas) {
             SortState.noteListing();
             // Always read the feed (it feeds the ranked list); it is only rewritten
@@ -689,7 +689,7 @@ public final class SortByRatingsHelper {
 
     /** Average rating shown in {@code ratingData_0.value.rating} (e.g. 4.3), or -1. */
     private static double cardRating(JSONObject card) {
-        JSONObject rating = findChild(card, "ratingData_0", 0);
+        JSONObject rating = findRatingData(card, 0);
         JSONObject value = rating != null ? rating.optJSONObject("value") : null;
         if (value == null) return -1;
         for (String key : new String[]{"rating", "averageRating", "average"}) {
@@ -795,7 +795,7 @@ public final class SortByRatingsHelper {
     private static int cardRatingCount(JSONObject card) {
         // Depending on the card template ratingData_0 is a direct child or
         // nested inside a text container (e.g. fk_electronics_grid_text_1).
-        JSONObject rating = findChild(card, "ratingData_0", 0);
+        JSONObject rating = findRatingData(card, 0);
         JSONObject value = rating != null ? rating.optJSONObject("value") : null;
         if (value != null) {
             int direct = value.optInt("count", 0);
@@ -813,20 +813,39 @@ public final class SortByRatingsHelper {
      * that actually has a {@code "value"} (templates also carry empty
      * {@code "ratingData_0": {}} placeholders).
      */
-    private static JSONObject findChild(JSONObject obj, String name, int depth) {
+    private static JSONObject findRatingData(JSONObject obj, int depth) {
         if (obj == null || depth > 5) return null;
-        JSONObject direct = obj.optJSONObject(name);
-        if (direct != null && direct.has("value")) return direct;
         Iterator<String> keys = obj.keys();
+        // The rating slot is ratingData_0 on older templates and ratingData_1 on 9.16 cards.
+        while (keys.hasNext()) {
+            String key = keys.next();
+            if (!key.startsWith("ratingData_")) continue;
+            JSONObject direct = obj.optJSONObject(key);
+            if (direct != null && direct.has("value")) return direct;
+        }
+        keys = obj.keys();
         while (keys.hasNext()) {
             String key = keys.next();
             if (key.equals("action") || key.equals("properties")) continue;
             JSONObject child = obj.optJSONObject(key);
             if (child == null) continue;
-            JSONObject found = findChild(child, name, depth + 1);
+            JSONObject found = findRatingData(child, depth + 1);
             if (found != null) return found;
         }
         return null;
+    }
+
+    /** True when the response contains a {@code "ratingData_<n>"} key anywhere. */
+    private static boolean hasRatingData(String json) {
+        int from = 0;
+        while ((from = json.indexOf("\"ratingData_", from)) >= 0) {
+            int i = from + 12;
+            int digits = i;
+            while (digits < json.length() && Character.isDigit(json.charAt(digits))) digits++;
+            if (digits > i && digits < json.length() && json.charAt(digits) == '"') return true;
+            from = i;
+        }
+        return false;
     }
 
     /** True when a label/tag anywhere in the card reads "AD" / "Sponsored". */

@@ -184,4 +184,74 @@ public class FlipkartAtlasTest {
         assertEquals("Brand p1 Noise Buds", described.title);
         assertEquals(1299.0, described.price, 0);
     }
+
+    // ---- Flipkart 9.16 "protein powder" search capture: ratingData_1, horizontalListData_0 rows ----
+
+    private static JSONObject card916(String id, double rating, String reviewText, boolean sponsored)
+        throws Exception {
+        JSONObject v = new JSONObject()
+            .put("trackerData_0", new JSONObject().put("tracking", new JSONObject()
+                .put("viewType", "ATLAS_PRODUCT_SUMMARY_GRID_BEAUTY_V2").put("productId", id)))
+            .put("ratingData_1", new JSONObject().put("value",
+                new JSONObject().put("rating", rating).put("reviewText", reviewText)))
+            .put("label_3", new JSONObject().put("value", new JSONObject().put("text", "Brand " + id)));
+        if (sponsored) {
+            v.put("tagData_0", new JSONObject().put("value", new JSONObject().put("text", "Sponsored")));
+        }
+        return new JSONObject().put("value", v);
+    }
+
+    private static JSONObject row916(JSONObject... cards) throws Exception {
+        JSONArray arr = new JSONArray();
+        for (JSONObject c : cards) arr.put(c);
+        return new JSONObject().put("widget", new JSONObject().put("data", new JSONObject()
+            .put("dlsData", new JSONObject().put("horizontalListData_0",
+                new JSONObject().put("value", arr)))));
+    }
+
+    private static String feed916() throws Exception {
+        JSONObject plaAd = new JSONObject().put("widget", new JSONObject().put("data", new JSONObject()
+            .put("dlsData", new JSONObject()
+                .put("serach_pla_ads_navigation_button_0", new JSONObject())
+                .put("label_1", new JSONObject().put("value", new JSONObject().put("text", "AD")))
+                .put("horizontalListData_0", new JSONObject().put("value", new JSONArray()
+                    .put(card916("plaA", 4.3, "| 9.0K", false)))))));
+        return feed(
+            plaAd,
+            row916(card916("wellcore", 4.4, "| 1.4L+", true), card916("happy", 3.8, "| 81", true)),
+            row916(card916("bigmuscles", 4.1, "| 1.2L+", false), card916("nakpro", 4.3, "| 35.9K+", false)),
+            row916(card916("lowrated", 3.4, "| 5.0L+", false), card916("pro", 4.0, "| 1.7L+", false)));
+    }
+
+    private static String idAt(JSONArray slots, int slot, int card) throws Exception {
+        return productId(slots.getJSONObject(slot).getJSONObject("widget").getJSONObject("data")
+            .getJSONObject("dlsData").getJSONObject("horizontalListData_0")
+            .getJSONArray("value").getJSONObject(card));
+    }
+
+    @Test
+    public void flipkart916CardsWithRatingData1AreSortedFilteredAndAdsDropped() throws Exception {
+        SortState.forTest(SortState.Mode.COUNT, true, true);
+
+        JSONArray slots = new JSONObject(SortByRatingsHelper.processFlipkartResponseJson(feed916()))
+            .getJSONObject("RESPONSE").getJSONArray("slots");
+
+        // PLA carousel and the all-sponsored row are gone; "lowrated" (3.4*) is filtered out;
+        // the rest are sorted by count: pro(1.7L) bigmuscles(1.2L) nakpro(35.9K).
+        assertEquals(2, slots.length());
+        assertEquals("pro", idAt(slots, 0, 0));
+        assertEquals("bigmuscles", idAt(slots, 0, 1));
+        assertEquals("nakpro", idAt(slots, 1, 0));
+    }
+
+    @Test
+    public void flipkart916FeedFeedsTheRankedList() throws Exception {
+        SortState.forTest(SortState.Mode.OFF, false, false);
+
+        SortByRatingsHelper.processFlipkartResponseJson(feed916());
+
+        boolean sawBigmuscles = false;
+        for (Product x : RankedStore.snapshot()) if ("bigmuscles".equals(x.id)) sawBigmuscles = true;
+        assertTrue(sawBigmuscles);
+    }
 }
