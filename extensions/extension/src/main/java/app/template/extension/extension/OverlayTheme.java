@@ -122,19 +122,6 @@ final class OverlayTheme {
         return close;
     }
 
-    static android.widget.TextView segmentChip(Context context, String label) {
-        android.widget.TextView tv = text(context, 12, true, 0);
-        tv.setText(label);
-        tv.setGravity(android.view.Gravity.CENTER);
-        tv.setPadding(dp(context, 8), dp(context, 8), dp(context, 8), dp(context, 8));
-        return tv;
-    }
-
-    static void styleSegmentChip(Context context, android.widget.TextView tv, OverlayTheme theme, boolean on) {
-        tv.setBackground(round(dp(context, 8), on ? theme.accent : 0x00000000));
-        tv.setTextColor(on ? theme.onAccent : theme.subtle);
-    }
-
     static android.widget.LinearLayout sheetHeader(android.app.Activity activity, OverlayTheme theme,
                                                    android.widget.TextView title,
                                                    android.widget.TextView subtitle,

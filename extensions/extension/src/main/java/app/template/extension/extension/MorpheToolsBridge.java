@@ -178,16 +178,6 @@ final class MorpheToolsBridge {
     }
 
     @JavascriptInterface
-    public void openSaved() {
-        webView.post(new Runnable() {
-            @Override public void run() {
-                Activity a = activityOf(webView.getContext());
-                if (a != null) RankedPanel.showSaved(a);
-            }
-        });
-    }
-
-    @JavascriptInterface
     public void openPdpTools(final String url, final String productJson,
                              final String rankSummary, final String details) {
         webView.post(new Runnable() {
