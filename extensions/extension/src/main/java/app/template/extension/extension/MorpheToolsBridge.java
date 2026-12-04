@@ -19,6 +19,9 @@ import java.util.List;
  */
 final class MorpheToolsBridge {
 
+    private static final java.util.Map<WebView, KbListener> LISTENERS =
+        java.util.Collections.synchronizedMap(new java.util.WeakHashMap<WebView, KbListener>());
+
     private final WebView webView;
     private int lastVisDp = -1;
 
@@ -27,7 +30,7 @@ final class MorpheToolsBridge {
         attachKeyboardListener(webView);
     }
 
-    private int computeVisibleHeightDp(WebView target, android.view.View decor) {
+    private static int computeVisibleHeightDp(WebView target, android.view.View decor) {
         android.graphics.Rect visible = new android.graphics.Rect();
         decor.getWindowVisibleDisplayFrame(visible);
         android.graphics.Rect wvVisible = new android.graphics.Rect();
@@ -45,31 +48,63 @@ final class MorpheToolsBridge {
         final Activity act = activityOf(wv.getContext());
         if (act == null || act.getWindow() == null) return;
         final android.view.View decor = act.getWindow().getDecorView();
-        final java.lang.ref.WeakReference<WebView> ref = new java.lang.ref.WeakReference<>(wv);
-        final android.view.ViewTreeObserver.OnGlobalLayoutListener listener =
-            new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
-                @Override public void onGlobalLayout() {
-                    WebView target = ref.get();
-                    if (target == null || !target.isAttachedToWindow()) {
-                        decor.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-                        return;
-                    }
-                    int visDp = computeVisibleHeightDp(target, decor);
-                    if (visDp > 0 && visDp != lastVisDp) {
-                        lastVisDp = visDp;
-                        final int sendDp = visDp;
-                        target.post(new Runnable() {
-                            @Override public void run() {
-                                WebView t = ref.get();
-                                if (t != null) {
-                                    t.evaluateJavascript("window.__morpheKb&&window.__morpheKb(" + sendDp + ")", null);
-                                }
-                            }
-                        });
+        KbListener prev = LISTENERS.remove(wv);
+        if (prev != null) prev.detach();
+        KbListener listener = new KbListener(wv, decor, this);
+        LISTENERS.put(wv, listener);
+        decor.getViewTreeObserver().addOnGlobalLayoutListener(listener);
+    }
+
+    private static final class KbListener implements android.view.ViewTreeObserver.OnGlobalLayoutListener {
+        private final java.lang.ref.WeakReference<WebView> wvRef;
+        private final java.lang.ref.WeakReference<android.view.View> decorRef;
+        private final java.lang.ref.WeakReference<MorpheToolsBridge> bridgeRef;
+
+        KbListener(WebView wv, android.view.View decor, MorpheToolsBridge bridge) {
+            this.wvRef = new java.lang.ref.WeakReference<>(wv);
+            this.decorRef = new java.lang.ref.WeakReference<>(decor);
+            this.bridgeRef = new java.lang.ref.WeakReference<>(bridge);
+        }
+
+        void detach() {
+            android.view.View decor = decorRef.get();
+            if (decor != null) {
+                android.view.ViewTreeObserver vto = decor.getViewTreeObserver();
+                if (vto.isAlive()) vto.removeOnGlobalLayoutListener(this);
+            }
+        }
+
+        @Override public void onGlobalLayout() {
+            WebView target = wvRef.get();
+            MorpheToolsBridge bridge = bridgeRef.get();
+            if (target == null || bridge == null || !target.isAttachedToWindow()) {
+                detach();
+                if (target != null) {
+                    synchronized (LISTENERS) {
+                        if (LISTENERS.get(target) == this) LISTENERS.remove(target);
                     }
                 }
-            };
-        decor.getViewTreeObserver().addOnGlobalLayoutListener(listener);
+                return;
+            }
+            android.view.View decor = decorRef.get();
+            if (decor == null) {
+                detach();
+                return;
+            }
+            int visDp = computeVisibleHeightDp(target, decor);
+            if (visDp > 0 && visDp != bridge.lastVisDp) {
+                bridge.lastVisDp = visDp;
+                final int sendDp = visDp;
+                target.post(new Runnable() {
+                    @Override public void run() {
+                        WebView t = wvRef.get();
+                        if (t != null && t.isAttachedToWindow()) {
+                            t.evaluateJavascript("window.__morpheKb&&window.__morpheKb(" + sendDp + ")", null);
+                        }
+                    }
+                });
+            }
+        }
     }
 
     @JavascriptInterface
@@ -87,6 +122,11 @@ final class MorpheToolsBridge {
     @JavascriptInterface
     public boolean hasAiKey() {
         return AiSettings.hasKey(webView.getContext());
+    }
+
+    @JavascriptInterface
+    public boolean hasAiApiKey() {
+        return AiSettings.hasApiKeyOnly(webView.getContext());
     }
 
     @JavascriptInterface
@@ -166,11 +206,31 @@ final class MorpheToolsBridge {
     }
 
     @JavascriptInterface
+    public boolean copyText(String label, String text) {
+        try {
+            android.content.ClipboardManager cb = (android.content.ClipboardManager)
+                webView.getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cb == null) return false;
+            cb.setPrimaryClip(android.content.ClipData.newPlainText(
+                label == null ? "Morphe data" : label, text == null ? "" : text));
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
     public void askAi(final String requestId, final String itemsJson, final String query) {
+        askAiScoped(requestId, itemsJson, query, false);
+    }
+
+    @JavascriptInterface
+    public void askAiScoped(final String requestId, final String itemsJson, final String query, final boolean saved) {
         final Context ctx = webView.getContext();
-        if (!AiSettings.hasKey(ctx)) {
+        String missing = AiSettings.missingConfigMessage(ctx);
+        if (missing != null) {
             openSettings();
-            deliverAiReply(requestId, null, "Set your API key in Settings first.");
+            deliverAiReply(requestId, null, missing + ".");
             return;
         }
         List<Product> items = new ArrayList<>();
@@ -184,7 +244,7 @@ final class MorpheToolsBridge {
 
         AiSettings.Config cfg = AiSettings.load(ctx);
         int median = Ranker.medianCount(items);
-        String prompt = AiClient.buildListPrompt(items, query, false, cfg.responseMode, median);
+        String prompt = AiClient.buildListPrompt(items, query, saved, cfg.responseMode, median);
         AiClient.ask(cfg, AiClient.systemPrompt(cfg.responseMode), prompt, new AiClient.Callback() {
             @Override public void onResult(String text, String error) {
                 deliverAiReply(requestId, text, error);

@@ -208,8 +208,9 @@ final class PdpToolsSheet {
             if (i < prompts.length - 1) clp.rightMargin = dp(activity, 6);
             chip.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    if (!AiSettings.hasKey(activity)) {
-                        toast(activity, "Set your API key in Settings first");
+                    String missing = AiSettings.missingConfigMessage(activity);
+                    if (missing != null) {
+                        toast(activity, missing);
                         SettingsSheet.show(activity, null);
                         return;
                     }

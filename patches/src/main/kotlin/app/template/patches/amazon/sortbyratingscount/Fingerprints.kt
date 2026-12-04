@@ -12,6 +12,22 @@ internal val MShopWebViewClientOnPageFinishedFingerprint = Fingerprint(
     strings = listOf("onPageFinished_withDuration"),
 )
 
+// Fires before the document commits so addJavascriptInterface takes effect on the very first page load.
+internal val MShopWebViewClientOnPageStartedFingerprint = Fingerprint(
+    definingClass = "Lcom/amazon/mShop/web/MShopWebViewClient;",
+    name = "onPageStarted",
+    returnType = "V",
+    parameters = listOf("Landroid/webkit/WebView;", "Ljava/lang/String;", "Landroid/graphics/Bitmap;"),
+)
+
+// Fires as soon as the new page starts rendering, before all subresources finish.
+internal val MShopWebViewClientOnPageCommitVisibleFingerprint = Fingerprint(
+    definingClass = "Lcom/amazon/mShop/web/MShopWebViewClient;",
+    name = "onPageCommitVisible",
+    returnType = "V",
+    parameters = listOf("Landroid/webkit/WebView;", "Ljava/lang/String;"),
+)
+
 // Fires when any page (incl. jumpstarted) becomes visible — same hook as
 // PriceCharts. Proven register layout: .locals 4, mWebView -> v0, url -> v1.
 internal val InteractionWebFragmentPostShownFingerprint = Fingerprint(

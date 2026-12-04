@@ -152,7 +152,8 @@ final class AiClient {
                                  int maxTokens, Callback callback) {
         if (callback == null) return;
         if (config == null || !config.hasKey()) {
-            post(callback, null, "No API key configured. Add one in Settings.");
+            String msg = AiSettings.missingConfigMessage(config);
+            post(callback, null, msg != null ? msg : "No API key configured. Add one in Settings.");
             return;
         }
         Thread t = new Thread(new Runnable() {
@@ -316,14 +317,13 @@ final class AiClient {
         if (raw == null || maxSize <= 0) return out;
         String[] lines = raw.split("\\r?\\n");
         for (int i = lines.length - 1; i >= 0; i--) {
-            String line = lines[i].trim();
+            String line = stripPickPrefix(lines[i]);
             if (line.toLowerCase(Locale.ROOT).startsWith("picks:")) {
                 String rest = line.substring(6);
-                String[] parts = rest.split("[,\\s#]+");
-                for (String part : parts) {
-                    if (part.isEmpty()) continue;
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(rest);
+                while (m.find()) {
                     try {
-                        int idx = Integer.parseInt(part) - 1;
+                        int idx = Integer.parseInt(m.group()) - 1;
                         if (idx >= 0 && idx < maxSize && !out.contains(idx)) {
                             out.add(idx);
                             if (out.size() >= 4) break;
@@ -331,6 +331,18 @@ final class AiClient {
                     } catch (NumberFormatException ignored) {}
                 }
                 break;
+            }
+        }
+        if (out.isEmpty()) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("#(\\d+)").matcher(raw);
+            while (m.find()) {
+                try {
+                    int idx = Integer.parseInt(m.group(1)) - 1;
+                    if (idx >= 0 && idx < maxSize && !out.contains(idx)) {
+                        out.add(idx);
+                        if (out.size() >= 4) break;
+                    }
+                } catch (NumberFormatException ignored) {}
             }
         }
         return out;
@@ -341,11 +353,16 @@ final class AiClient {
         String[] lines = raw.split("\\r?\\n");
         StringBuilder sb = new StringBuilder();
         for (String line : lines) {
-            if (line.trim().toLowerCase(Locale.ROOT).startsWith("picks:")) continue;
+            if (stripPickPrefix(line).toLowerCase(Locale.ROOT).startsWith("picks:")) continue;
             if (sb.length() > 0) sb.append('\n');
             sb.append(line);
         }
         return sb.toString().trim();
+    }
+
+    private static String stripPickPrefix(String line) {
+        if (line == null) return "";
+        return line.trim().replaceFirst("^[\\*\\-•`#\\s]+", "");
     }
 
     static String buildListPrompt(List<Product> items, String userQuery, boolean isSaved,

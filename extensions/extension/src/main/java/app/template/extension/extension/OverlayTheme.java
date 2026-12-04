@@ -208,7 +208,7 @@ final class OverlayTheme {
         return dialog;
     }
 
-    static void showBottomSheetWindow(final android.app.Activity activity, android.app.Dialog dialog,
+    static void showBottomSheetWindow(final android.app.Activity activity, final android.app.Dialog dialog,
                                       float heightFraction, boolean adjustableInput) {
         dialog.show();
         final android.view.Window w = dialog.getWindow();
@@ -217,42 +217,42 @@ final class OverlayTheme {
             w.setGravity(android.view.Gravity.BOTTOM);
             w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             w.setDimAmount(0.45f);
-            int height = heightFraction > 0
-                ? Math.round(activity.getResources().getDisplayMetrics().heightPixels * heightFraction)
-                : android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
-            w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, height);
+            // The window itself fills the screen (so the system can shrink it above the keyboard) and a
+            // wrapper caps the sheet to the requested fraction or to whatever room is left, keeping the
+            // bottom-anchored input visible. Taps on the dim area dismiss the dialog.
+            w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT);
+            final android.view.ViewGroup content = w.findViewById(android.R.id.content);
+            if (content != null && content.getChildCount() == 1) {
+                final android.view.View sheet = content.getChildAt(0);
+                content.removeView(sheet);
+                final int fixed = heightFraction > 0
+                    ? Math.round(activity.getResources().getDisplayMetrics().heightPixels * heightFraction)
+                    : 0;
+                android.widget.FrameLayout wrap = new android.widget.FrameLayout(activity) {
+                    @Override protected void onMeasure(int wSpec, int hSpec) {
+                        int width = MeasureSpec.getSize(wSpec);
+                        int avail = MeasureSpec.getSize(hSpec);
+                        int childH = fixed > 0
+                            ? MeasureSpec.makeMeasureSpec(Math.min(fixed, avail), MeasureSpec.EXACTLY)
+                            : MeasureSpec.makeMeasureSpec(avail, MeasureSpec.AT_MOST);
+                        sheet.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), childH);
+                        setMeasuredDimension(width, avail);
+                    }
+                };
+                sheet.setClickable(true);
+                wrap.addView(sheet, new android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM));
+                wrap.setOnClickListener(new android.view.View.OnClickListener() {
+                    @Override public void onClick(android.view.View v) { dialog.cancel(); }
+                });
+                content.addView(wrap, new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+            }
             if (adjustableInput) {
                 w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-                if (heightFraction > 0f) {
-                    final android.view.View content = w.findViewById(android.R.id.content);
-                    final android.view.View actDecor = activity.getWindow() != null
-                        ? activity.getWindow().getDecorView() : null;
-                    if (content != null && actDecor != null) {
-                        final android.view.ViewTreeObserver.OnGlobalLayoutListener kbListener =
-                            new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
-                                @Override public void onGlobalLayout() {
-                                    android.graphics.Rect visible = new android.graphics.Rect();
-                                    actDecor.getWindowVisibleDisplayFrame(visible);
-                                    int[] loc = new int[2];
-                                    content.getLocationOnScreen(loc);
-                                    int unpaddedBottom = loc[1] + content.getHeight() - content.getPaddingBottom();
-                                    int overlap = Math.max(0, unpaddedBottom - visible.bottom);
-                                    int screenH = actDecor.getHeight();
-                                    if (screenH > 0 && visible.height() > screenH * 0.85f) overlap = 0;
-                                    if (content.getPaddingBottom() != overlap) {
-                                        content.setPadding(content.getPaddingLeft(), content.getPaddingTop(),
-                                            content.getPaddingRight(), overlap);
-                                    }
-                                }
-                            };
-                        content.getViewTreeObserver().addOnGlobalLayoutListener(kbListener);
-                        dialog.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
-                            @Override public void onDismiss(android.content.DialogInterface d) {
-                                content.getViewTreeObserver().removeOnGlobalLayoutListener(kbListener);
-                            }
-                        });
-                    }
-                }
             }
         }
     }

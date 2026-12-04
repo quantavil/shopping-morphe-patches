@@ -17,6 +17,18 @@ val amazonSortByRatingsCountPatch = patch(
     extendWith("extensions/extension.mpe")
 
     execute {
+        // Register JS interfaces before the document commits so window.MorpheTools works on the first page.
+        MShopWebViewClientOnPageStartedFingerprint.method.addInstructions(
+            0,
+            "invoke-static {p1, p2}, $HELPER->registerAmazonBridges(Landroid/webkit/WebView;Ljava/lang/String;)V",
+        )
+
+        // Inject early when the page commits visually so the FAB appears without waiting for slow assets.
+        MShopWebViewClientOnPageCommitVisibleFingerprint.method.addInstructions(
+            0,
+            "invoke-static {p1, p2}, $HELPER->injectSortByRatings(Landroid/webkit/WebView;Ljava/lang/String;)V",
+        )
+
         // Non-jumpstarted: p1=WebView, p2=url.
         // Same register layout as PriceChartsPatch's onPageFinished hook.
         MShopWebViewClientOnPageFinishedFingerprint.method.addInstructions(

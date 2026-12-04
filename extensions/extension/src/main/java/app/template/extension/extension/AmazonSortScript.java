@@ -51,7 +51,7 @@ final class AmazonSortScript {
   var STARS_RE = /([0-5](?:[.][0-9]+)?) out of 5/i;
   var MIN_RATING = 4, PRIOR_COUNT = 50, PRIOR_RATING = 4.0;
 
-  var seq = 0, timer = null, observer = null;
+  var seq = 0, loadSeq = 0, timer = null, observer = null;
   var cache = new WeakMap();
   var store = new Map();  // asin -> product, across every page seen or fetched
 
@@ -66,7 +66,7 @@ final class AmazonSortScript {
   }
   function saveMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) {} }
   var state = { mode: loadMode(), four: pref(FOUR_KEY), ads: pref(ADS_KEY) };
-  var panel = { mode: state.mode === 'rating' ? 'rating' : 'count', four: state.four, top: true };
+  var panel = { mode: state.mode === 'rating' ? 'rating' : 'count', four: state.four, top: true, loadingMore: false, lastPage: 0 };
   var lastQuery = null;
 
   function text(el) {
@@ -363,6 +363,7 @@ final class AmazonSortScript {
   function trashSvg(color, size) { return svgIcon('__TRASH_SVG__', color, size, false); }
   function sendSvg(color, size) { return svgIcon('__SEND_SVG__', color, size, false); }
   function bookmarkSvg(color, size, filled) { return svgIcon('__BOOKMARK_SVG__', color, size, !!filled); }
+  function copySvg(color, size) { return svgIcon('__COPY_SVG__', color, size, false); }
 
   // '/dp/<ASIN>' when the page is a product page, else null.
   function productPath() {
@@ -389,6 +390,7 @@ final class AmazonSortScript {
     var d = pageIsDark();
     return {
       dark: d, accent: '#067D62', onAccent: '#FFFFFF',
+      accentTint: d ? 'rgba(6,125,98,0.18)' : 'rgba(6,125,98,0.10)',
       surface: d ? '#1F2125' : '#FFFFFF', onSurface: d ? '#ECEFF1' : '#1F2328',
       subtle: d ? '#9AA3AD' : '#68717B', chip: d ? '#2C2F35' : '#F0F2F4',
       stroke: d ? 'rgba(255,255,255,.2)' : 'rgba(0,0,0,.12)'
@@ -854,32 +856,44 @@ final class AmazonSortScript {
     zone.addEventListener('pointercancel', end);
   }
 
+  function stripPickPrefix(ln) {
+    return String(ln || '').trim().replace(/^[\\*\\-•`#\\s]+/, '');
+  }
+
   function parsePicks(raw, list) {
     var out = [], lines = String(raw || '').split(/\\r?\\n/);
     for (var i = lines.length - 1; i >= 0; i--) {
-      var ln = lines[i].trim();
+      var ln = stripPickPrefix(lines[i]);
       if (ln.toLowerCase().indexOf('picks:') === 0) {
-        ln.slice(6).split(/[,\\s#]+/).forEach(function (tok) {
+        var ms = ln.slice(6).match(/\\d+/g) || [];
+        ms.forEach(function (tok) {
           var idx = parseInt(tok, 10) - 1;
           if (idx >= 0 && idx < list.length && out.indexOf(idx) < 0 && out.length < 4) out.push(idx);
         });
         break;
       }
     }
+    if (!out.length) {
+      var refs = String(raw || '').match(/#(\\d+)/g) || [];
+      refs.forEach(function (tok) {
+        var idx = parseInt(tok.slice(1), 10) - 1;
+        if (idx >= 0 && idx < list.length && out.indexOf(idx) < 0 && out.length < 4) out.push(idx);
+      });
+    }
     return out;
   }
 
   function stripPicks(raw) {
     return String(raw || '').split(/\\r?\\n/).filter(function (ln) {
-      return ln.trim().toLowerCase().indexOf('picks:') !== 0;
+      return stripPickPrefix(ln).toLowerCase().indexOf('picks:') !== 0;
     }).join('\\n').trim();
   }
 
   function chatPickCard(c, p, rankNum) {
-    var a = el('a', 'display:flex;align-items:center;padding:8px 10px;margin-top:6px;border-radius:12px;'
+    var a = el('a', 'display:flex;align-items:center;padding:9px 10px;margin-top:6px;border-radius:12px;'
       + 'background:' + c.surface + ';text-decoration:none;color:' + c.onSurface);
     a.href = p.url;
-    var th = el('div', 'flex:none;width:40px;height:48px;margin-right:10px;border-radius:6px;overflow:hidden;background:#fff');
+    var th = el('div', 'flex:none;width:48px;height:60px;margin-right:10px;border-radius:6px;overflow:hidden;background:#fff');
     if (p.img) {
       var im = el('img', 'width:100%;height:100%;object-fit:contain;display:block');
       im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = p.img;
@@ -887,17 +901,41 @@ final class AmazonSortScript {
     }
     a.appendChild(th);
     var col = el('div', 'flex:1;min-width:0');
-    col.appendChild(el('div', 'font:700 12px ' + FONT + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis',
+    col.appendChild(el('div', 'font:700 13px ' + FONT + ';display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden',
       '#' + rankNum + ' ' + p.title));
-    var bits = [];
-    if (p.price > 0) bits.push('₹' + fmt(Math.round(p.price)));
-    if (p.r > 0) bits.push('★ ' + p.r.toFixed(1));
+    var meta = el('div', 'display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:5px');
+    if (p.price > 0) meta.appendChild(el('span', 'font:700 12px ' + FONT + ';color:' + c.onSurface, '₹' + fmt(Math.round(p.price))));
+    if (p.r > 0) meta.appendChild(el('span', 'font:700 11px ' + FONT + ';color:#fff;background:#2E8B57;border-radius:6px;padding:1px 5px', '★ ' + p.r.toFixed(1)));
     var ct = countText(p.n);
-    if (ct) bits.push(ct);
-    col.appendChild(el('div', 'font:11px ' + FONT + ';color:' + c.subtle + ';margin-top:2px',
-      bits.length ? bits.join(' · ') : 'Tap to open'));
+    if (ct || !(p.r > 0)) meta.appendChild(el('span', 'font:11px ' + FONT + ';color:' + c.subtle, ct || 'no rating shown'));
+    col.appendChild(meta);
     a.appendChild(col);
-    a.appendChild(el('span', 'flex:none;margin-left:8px;font:700 12px ' + FONT + ';color:' + c.accent, 'Open ›'));
+    var saved = !!(window.MorpheTools && window.MorpheTools.isSaved && window.MorpheTools.isSaved(p.id));
+    var saveBtn = el('span', 'flex:none;margin-left:6px;width:34px;height:34px;border-radius:17px;display:flex;'
+      + 'align-items:center;justify-content:center;background:' + c.chip + ';opacity:' + (saved ? '1' : '0.65'));
+    saveBtn.appendChild(bookmarkSvg(saved ? c.accent : c.subtle, 16, saved));
+    saveBtn.setAttribute('role', 'button');
+    saveBtn.setAttribute('aria-label', 'Save item');
+    tap(saveBtn, function () {
+      if (window.MorpheTools && window.MorpheTools.toggleSaved) {
+        var added = window.MorpheTools.toggleSaved(JSON.stringify({
+          id: p.id, title: p.title, price: p.price, rating: p.r, count: p.n,
+          url: new URL(p.url, location.href).href, imageUrl: p.img
+        }));
+        saveBtn.style.opacity = added ? '1' : '0.65';
+        saveBtn.textContent = '';
+        saveBtn.appendChild(bookmarkSvg(added ? c.accent : c.subtle, 16, added));
+        toast(added ? 'Saved to shortlist' : 'Removed from Saved');
+      }
+    });
+    a.appendChild(saveBtn);
+    var hist = el('span', 'flex:none;margin-left:5px;width:34px;height:34px;border-radius:17px;display:flex;'
+      + 'align-items:center;justify-content:center;background:' + c.chip);
+    hist.setAttribute('role', 'button');
+    hist.setAttribute('aria-label', 'Price history');
+    hist.appendChild(trendSvg(c.accent, 16));
+    tap(hist, function () { priceHistory(p.url); });
+    a.appendChild(hist);
     return a;
   }
 
@@ -908,11 +946,7 @@ final class AmazonSortScript {
       var out = raw.map(function (x) {
         return { id: x.id, title: x.title || '', price: Number(x.price) || 0, r: Number(x.rating) || 0, n: Number(x.count) || 0, url: x.url || '', img: x.imageUrl || '' };
       });
-      out.sort(function (a, b) {
-        if (panel.mode === 'rating') return (b.r - a.r) || (b.n - a.n);
-        if (panel.mode === 'best') return score(b) - score(a);
-        return (b.n - a.n) || (b.r - a.r);
-      });
+      out.sort(function (a, b) { return cmp(panel.mode, a, b); });
       return out;
     } catch (e) { return []; }
   }
@@ -929,7 +963,7 @@ final class AmazonSortScript {
     var chat = panel.chat || (panel.chat = []);
     // Amazon changes the page all the time: redraw only when something shown has changed,
     // so the list keeps its scroll position.
-    var sig = [all, list.length, rows.length, panel.mode, panel.four,
+    var sig = [all, list.length, rows.length, panel.mode, panel.four, !!panel.loadingMore,
       !!panel.inChat, isSaved, aiOn, chat.length, c.dark].join('|');
     if (!force && box.getAttribute('data-sig') === sig) return;
     box.setAttribute('data-sig', sig);
@@ -953,7 +987,8 @@ final class AmazonSortScript {
     }
     var titles = el('div', 'padding:0 100px 4px ' + (panel.inChat ? '52px' : '20px'));
     titles.appendChild(el('div', 'font:700 18px ' + FONT, panel.inChat ? '✦ AI Chat' : (isSaved ? 'Saved' : 'Ranked')));
-    var sub = panel.inChat ? (list.length + (list.length === 1 ? ' item' : ' items') + ' in context')
+    var scopeTag = isSaved ? '@saved' : '@ranked';
+    var sub = panel.inChat ? (scopeTag + ' · ' + list.length + (list.length === 1 ? ' item' : ' items') + ' in context')
       : (isSaved ? (all + (all === 1 ? ' saved item' : ' saved items') + ' · kept across sessions')
         : subtitleText(all, list.length, rows.length));
     titles.appendChild(el('div', 'font:12px ' + FONT + ';color:' + c.subtle + ';margin-top:2px', sub));
@@ -973,7 +1008,7 @@ final class AmazonSortScript {
         return;
       }
       if (!store.size) return;
-      store.clear(); drawPanel(true);
+      loadSeq++; panel.loadingMore = false; panel.lastPage = 0; store.clear(); drawPanel(true);
       toast('Cleared. Products you scroll to from now on are collected again.');
     });
     headerBtns.appendChild(trash);
@@ -986,15 +1021,18 @@ final class AmazonSortScript {
     sheet.appendChild(header);
     attachSheetDrag(zone, sheet);
 
-    if (!panel.inChat) {
-      var segWrap = el('div', 'padding:4px 16px 8px;flex:none');
-      var seg = el('div', 'display:flex;border-radius:20px;background:' + c.chip);
-      seg.appendChild(segBtn(c, 'Ranked', !isSaved, function () { panel.inSaved = false; panel.top = true; drawPanel(true); }));
-      seg.appendChild(segBtn(c, 'Saved', isSaved, function () { panel.inSaved = true; panel.top = true; drawPanel(true); }));
-      segWrap.appendChild(seg);
-      sheet.appendChild(segWrap);
+    var segWrap = el('div', 'padding:4px 16px 8px;flex:none');
+    var seg = el('div', 'display:flex;border-radius:20px;background:' + c.chip);
+    var savedCount = (window.MorpheTools && window.MorpheTools.savedCount) ? window.MorpheTools.savedCount() : 0;
+    var rankedLabel = panel.inChat ? ('@ranked (' + store.size + ')') : 'Ranked';
+    var savedLabel = panel.inChat ? ('@saved (' + savedCount + ')') : 'Saved';
+    seg.appendChild(segBtn(c, rankedLabel, !isSaved, function () { panel.inSaved = false; panel.top = true; drawPanel(true); }));
+    seg.appendChild(segBtn(c, savedLabel, isSaved, function () { panel.inSaved = true; panel.top = true; drawPanel(true); }));
+    segWrap.appendChild(seg);
+    sheet.appendChild(segWrap);
 
-      var chipRow = el('div', 'display:flex;gap:6px;padding:0 16px 8px;flex:none;overflow-x:auto;-webkit-overflow-scrolling:touch');
+    if (!panel.inChat) {
+      var chipRow = el('div', 'display:flex;align-items:center;gap:6px;padding:0 16px 8px;flex:none;overflow-x:auto;-webkit-overflow-scrolling:touch');
       [['count', 'Most rated'], ['rating', 'Top rated'], ['best', 'Best rated']].forEach(function (pair) {
         var on = panel.mode === pair[0];
         var ch = el('span', 'flex:none;padding:5px 10px;border-radius:14px;font:700 11px ' + FONT + ';cursor:pointer;white-space:nowrap;'
@@ -1002,6 +1040,31 @@ final class AmazonSortScript {
         tap(ch, function () { panel.mode = pair[0]; panel.top = true; drawPanel(true); });
         chipRow.appendChild(ch);
       });
+      var spacer = el('div', 'flex:1');
+      chipRow.appendChild(spacer);
+      var copyBtn = el('div', 'flex:none;width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;'
+        + 'background:' + c.chip + ';cursor:pointer' + (!list.length ? ';opacity:.35' : ''));
+      copyBtn.setAttribute('role', 'button');
+      copyBtn.setAttribute('aria-label', 'Copy JSON');
+      copyBtn.appendChild(copySvg(c.subtle, 15));
+      tap(copyBtn, function () {
+        if (!list.length) { toast('Nothing to copy yet'); return; }
+        var out = list.map(function (p) {
+          var fullUrl = p.url;
+          try { fullUrl = new URL(p.url, location.href).href; } catch (e) {}
+          return { id: p.id, title: p.title, price: p.price, rating: p.r, count: p.n, url: fullUrl, imageUrl: p.img };
+        });
+        var json = JSON.stringify(out, null, 2);
+        var ok = !!(window.MorpheTools && window.MorpheTools.copyText && window.MorpheTools.copyText(isSaved ? 'Morphe Saved JSON' : 'Morphe Ranked JSON', json));
+        if (ok) { toast('Copied ' + out.length + ' items as JSON'); return; }
+        try {
+          var ta = el('textarea', 'position:fixed;left:-9999px;opacity:0');
+          ta.value = json; document.body.appendChild(ta); ta.select();
+          document.execCommand('copy'); ta.remove();
+          toast('Copied ' + out.length + ' items as JSON');
+        } catch (e) { toast('Failed to copy JSON'); }
+      });
+      chipRow.appendChild(copyBtn);
       sheet.appendChild(chipRow);
     }
 
@@ -1038,6 +1101,15 @@ final class AmazonSortScript {
         body.appendChild(el('div', 'padding:14px 16px;text-align:center;font:12px ' + FONT + ';color:' + c.subtle,
           'Showing top 300 of ' + rows.length + ' rows'));
       }
+      if (!isSaved && rows.length > 0) {
+        var lmWrap = el('div', 'padding:12px 16px 14px;display:flex;justify-content:center');
+        var lmBtn = el('span', 'padding:8px 18px;border-radius:16px;background:' + c.chip + ';color:' + c.onSurface
+          + ';font:700 12px ' + FONT + ';cursor:pointer;' + (panel.loadingMore ? 'opacity:.65;pointer-events:none' : ''),
+          panel.loadingMore ? 'Loading…' : 'Load more');
+        tap(lmBtn, loadMorePages);
+        lmWrap.appendChild(lmBtn);
+        body.appendChild(lmWrap);
+      }
       sheet.appendChild(body);
       body.scrollTop = panel.top ? 0 : keep;
       panel.top = false;
@@ -1048,7 +1120,10 @@ final class AmazonSortScript {
     // Thumb-Footer AI Dock (clean full-width input bar, no status/settings pill inside)
     var dock = el('div', 'flex:none;padding:8px 14px 12px;border-top:1px solid ' + c.stroke + ';background:' + c.surface);
     var chips = el('div', 'display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;-webkit-overflow-scrolling:touch');
-    ['Best bang for buck', 'Most reliable', 'Compare top 3'].forEach(function (label) {
+    var presets = isSaved
+      ? ['Best bang for buck', 'Pick winner', 'Compare saved']
+      : ['Best bang for buck', 'Most reliable', 'Compare top 3'];
+    presets.forEach(function (label) {
       var ch = el('span', 'flex:none;padding:5px 10px;border-radius:14px;background:' + c.chip + ';color:' + c.onSurface
         + ';font:700 11px ' + FONT + ';cursor:pointer;white-space:nowrap', label);
       tap(ch, function () { sendAi(label); });
@@ -1057,11 +1132,13 @@ final class AmazonSortScript {
     dock.appendChild(chips);
 
     var hasKey = (window.MorpheTools && window.MorpheTools.hasAiKey) ? window.MorpheTools.hasAiKey() : false;
+    var hasApiKey = (window.MorpheTools && window.MorpheTools.hasAiApiKey) ? window.MorpheTools.hasAiApiKey() : false;
     var inRow = el('div', 'display:flex;align-items:center;background:' + c.chip + ';border-radius:22px;padding:4px 4px 4px 14px');
     var inp = el('input', 'flex:1;min-width:0;border:none;outline:none;background:transparent;font:13px ' + FONT + ';color:' + c.onSurface);
     inp.type = 'text';
-    inp.placeholder = panel.inChat ? 'Ask follow-up…'
-      : (hasKey ? ('Ask AI about these ' + list.length + ' items…') : 'Set API key in Settings to use AI…');
+    inp.placeholder = hasKey
+      ? (panel.inChat ? ('Ask ' + scopeTag + '…') : ('Ask ' + scopeTag + ' (' + list.length + ' items)…'))
+      : (hasApiKey ? 'Select AI model in Settings…' : 'Set API key in Settings to use AI…');
     var send = el('div', 'flex:none;width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;'
       + 'background:' + c.accent + ';cursor:pointer');
     send.setAttribute('role', 'button');
@@ -1071,17 +1148,18 @@ final class AmazonSortScript {
       var text = (q || inp.value || '').trim();
       if (!window.MorpheTools || !window.MorpheTools.askAi) { toast('AI bridge unavailable'); return; }
       if (window.MorpheTools.hasAiKey && !window.MorpheTools.hasAiKey()) {
-        toast('Set your API key in Settings first');
+        var needModel = window.MorpheTools.hasAiApiKey && window.MorpheTools.hasAiApiKey();
+        toast(needModel ? 'Select an AI model in Settings first' : 'Set your API key in Settings first');
         window.MorpheTools.openSettings();
         return;
       }
       if (!text) return;
       if (!q) inp.value = '';
-      if (!list.length) { toast('No products to analyze yet'); return; }
+      if (!list.length) { toast(isSaved ? 'Save some items first' : 'No products to analyze yet'); return; }
       var reqId = String(Date.now());
       panel.aiReq = reqId;
       panel.inChat = true;
-      chat.push({ role: 'user', text: text });
+      chat.push({ role: 'user', text: scopeTag + ' · ' + text });
       var pending = { role: 'ai', text: 'Analyzing ' + Math.min(list.length, 25) + ' items…', picks: [] };
       chat.push(pending);
       drawPanel(true);
@@ -1099,7 +1177,8 @@ final class AmazonSortScript {
         }
         drawPanel(true);
       };
-      window.MorpheTools.askAi(reqId, JSON.stringify(payload), text);
+      if (window.MorpheTools.askAiScoped) window.MorpheTools.askAiScoped(reqId, JSON.stringify(payload), text, isSaved);
+      else window.MorpheTools.askAi(reqId, JSON.stringify(payload), text);
     }
     tap(send, function () { sendAi(); });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') sendAi(); });
@@ -1109,6 +1188,8 @@ final class AmazonSortScript {
   }
 
   function closePanel() {
+    loadSeq++;
+    panel.loadingMore = false;
     window.__morpheKb = null;
     var box = document.getElementById(PANEL);
     if (box) {
@@ -1166,6 +1247,62 @@ final class AmazonSortScript {
     drawPanel(true);
     void sheet.offsetHeight;
     sheet.style.transform = 'translateY(0)';
+  }
+
+  function currentPage() {
+    try { var p = parseInt(new URL(location.href).searchParams.get('page') || '1', 10); return p > 0 ? p : 1; } catch (e) { return 1; }
+  }
+
+  function loadMorePages() {
+    if (panel.loadingMore || panel.inSaved || panel.inChat) return;
+    panel.loadingMore = true;
+    var mySeq = ++loadSeq;
+    var startPage = Math.max(panel.lastPage || 0, currentPage());
+    var target = startPage + 3;
+    var stagedCards = [];
+    drawPanel(true);
+    function finish(fallbackMsg) {
+      if (mySeq !== loadSeq) return;
+      var before = store.size;
+      stagedCards.forEach(remember);
+      var added = Math.max(0, store.size - before);
+      panel.loadingMore = false;
+      drawPanel(true);
+      toast(added > 0 ? ('+' + added + ' new products') : fallbackMsg);
+    }
+    function step(page) {
+      if (mySeq !== loadSeq || !document.getElementById(PANEL)) return;
+      if (page > target) {
+        finish('No more products loaded');
+        return;
+      }
+      var url;
+      try { var u = new URL(location.href); u.searchParams.set('page', String(page)); url = u.toString(); }
+      catch (e) { finish('Could not build next page URL'); return; }
+      fetch(url, { credentials: 'include' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      }).then(function (html) {
+        if (mySeq !== loadSeq || !document.getElementById(PANEL)) return;
+        var doc = new DOMParser().parseFromString(html.replace(/<script[\\s\\S]*?<\\/script>/gi, ''), 'text/html');
+        var found = 0;
+        Array.prototype.forEach.call(cardList(doc), function (card) {
+          if (!card.getAttribute('data-asin')) return;
+          if (card.parentElement && card.parentElement.closest('[data-component-type="s-search-result"], .s-widget')) return;
+          found++;
+          stagedCards.push(card);
+        });
+        if (!found) {
+          finish('No more result pages');
+          return;
+        }
+        panel.lastPage = page;
+        step(page + 1);
+      }).catch(function () {
+        finish('Failed to load next page');
+      });
+    }
+    step(startPage + 1);
   }
 
   // Amazon's own Sort sheet is a list of links (<a id="sort/review-rank" href="...&s=review-rank">).
@@ -1228,7 +1365,7 @@ final class AmazonSortScript {
   function checkQuery() {
     var q = '';
     try { q = new URL(location.href).searchParams.get('k') || ''; } catch (e) {}
-    if (lastQuery !== null && q !== lastQuery) { store.clear(); }
+    if (lastQuery !== null && q !== lastQuery) { loadSeq++; panel.loadingMore = false; store.clear(); panel.lastPage = 0; }
     lastQuery = q;
   }
 
@@ -1249,8 +1386,11 @@ final class AmazonSortScript {
   }
 
   // Throttled (not debounced): Amazon mutates the DOM constantly, a debounce
-  // would never fire while carousels animate.
-  function schedule() { if (!timer) timer = setTimeout(refresh, 350); }
+  // would never fire while carousels animate. Use 50ms until the FAB is shown
+  // so search/PDP pages surface the button immediately.
+  function schedule() {
+    if (!timer) timer = setTimeout(refresh, (ui.fab && ui.fab.style.display === 'flex') ? 350 : 50);
+  }
 
   // A tap outside the menu closes it.
   document.addEventListener('pointerdown', function (e) {
@@ -1260,11 +1400,12 @@ final class AmazonSortScript {
 
   observer = new MutationObserver(schedule);
   observer.observe(document.documentElement, { childList: true, subtree: true });
-  window.__morpheSort = { refresh: schedule, store: store, state: state, panel: panel };
+  window.__morpheSort = { refresh: refresh, store: store, state: state, panel: panel };
   refresh();
 })();
 """.replace("__TREND_SVG__", TrendIcon.SVG_PATH)
    .replace("__TRASH_SVG__", TrashIcon.SVG_PATH)
    .replace("__SEND_SVG__", SendIcon.SVG_PATH)
-   .replace("__BOOKMARK_SVG__", BookmarkIcon.SVG_PATH);
+   .replace("__BOOKMARK_SVG__", BookmarkIcon.SVG_PATH)
+   .replace("__COPY_SVG__", CopyIcon.SVG_PATH);
 }

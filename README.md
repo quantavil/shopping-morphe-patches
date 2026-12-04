@@ -32,58 +32,35 @@ Amazon Shopping (global) is not supported. All four apps ship as split APKs: pat
 ## Features
 
 - **Sort by rating count:** *Most rated*, *Top rated*, and *Best rated* (Bayesian average, so 5.0 from three ratings doesn't beat 4.5 from twenty thousand). Unrated products go last.
-- **4★+ filter:** hides items rated below 4.0 while keeping unrated ones.
-- **Hide ads:** removes sponsored products and ad widgets.
-- **Ranked list:** one sheet holding every product seen across pages with thumbnails, prices, ratings, counts, and a dustbin clear button. Colour variants are merged.
-- **Saved list:** bookmark products from any Ranked row or product page into a persistent cross-session shortlist.
-- **BYOK AI shopping assistant:** bring your own **Google Gemini** or **OpenRouter** API key in **Settings** (fetches live available models). Ask questions in a full-screen AI chat with clickable product picks (`Best bang for buck`, `Most reliable`, `Compare top 3`), category-median review baselines, and on-page PDP specs/description context.
-- **Product Tools card & Price history:** tap the trend-line floating button (or any row's trend icon) to open [Price History](https://pricehistoryapp.com/), or hold the button on a product page for `Open Price History ↗`, `Save item`, `Clean link`, search rank vs category median, and `✦ AI Verdict`.
-- **Floating button:** sits at the bottom-right by default, is draggable, remembers its position, and adapts to each app's brand colour and light/dark theme.
+- **4★+ filter** and **Hide ads**.
+- **Ranked / Saved lists:** one sheet with every product seen across pages (thumbnails, price, rating, count; colour variants merged) and a persistent Saved shortlist. Copy either list as JSON, or tap **Load more** to scroll the page for more results.
+- **BYOK AI chat:** add a **Google Gemini** or **OpenRouter** key in **Settings**, then ask about `@ranked` or `@saved` in a full-screen chat with clickable product picks (`Best bang for buck`, `Most reliable`, `Compare top 3`).
+- **Price History:** the trend-line button (and each row's trend icon) opens [Price History](https://pricehistoryapp.com/) for that product. On a product page, hold the button for **Product Tools**: price history, save, clean link, search rank vs category median, and `✦ AI Verdict`.
 - **Block analytics** (Flipkart, Myntra, Meesho): disables Firebase Analytics, Crashlytics, Performance, AppsFlyer, and Facebook App Events.
-- **Install alongside original:** builds a separate copy (`<App> Morphe`) so your original app and data stay untouched.
+- **Install alongside original:** a separate `<App> Morphe` copy; your original app and data stay untouched.
 
 ## Using it
 
-### The floating button
-
-On listing screens, a round sort button sits at the bottom-right of the screen (drag anywhere to reposition). Tap it for the menu:
+On listing screens a draggable round button sits at the bottom-right (position is remembered). Tap it for the menu:
 
 | Row | What it does |
 |---|---|
 | **4★+ only** | Hides products rated below 4.0. |
 | **Hide ads** | Drops sponsored cards and ad carousels. |
 | **Ranked list · N** | Opens the cross-page Ranked sheet. |
-| **Saved list · M** | Opens your persistent Saved shortlist. |
-| **Settings** | Configures your Gemini / OpenRouter API key, live-fetched model, and response style. |
+| **Saved list · M** | Opens your Saved shortlist. |
+| **Settings** | API key, model, and response style. |
 
-**On a product page, the button turns into a trend line.** Tap it to open that product's price history, or press and hold to open the centered **Product Tools** card (`Open Price History ↗`, `Save item`, `Clean link`, search rank, and `✦ AI Verdict`). Back restores the listing button.
+On a product page the button becomes a trend line: tap for price history, hold for Product Tools.
 
-### The Ranked & Saved sheets
+Pages are sorted as they arrive. Sheets close with Back, dragging down, or tapping outside; they stay above the keyboard at any height.
 
-Each page is sorted as it arrives, so a popular item on page 3 cannot jump above page 1 on its own. The Ranked sheet collects every organic product seen so far into one list, lets you bookmark items into **Saved**, and includes a bottom AI dock:
+- **Flipkart, Myntra, Meesho:** keeps up to 3,000 products across pages and resets after 20 minutes without a new listing. While a sort is on, Meesho requests 100 items per page and Myntra 60.
+- **Amazon India:** collects products per search query, shows the top 300, and can **Load 5 pages** using the page's own session.
 
-- **AI Chat mode:** tapping a preset chip (such as **Best bang for buck**) or sending a prompt switches the sheet into a full-screen **✦ AI Chat** with `←` to return to the list and clickable product cards under each recommendation.
-- **Flipkart, Myntra, and Meesho:** keeps up to 3,000 products in memory across pages, resets after 20 minutes without a new listing, and closes with Back, dragging down, or tapping outside. While a sort is on, Meesho requests 100 items per page and Myntra requests 60.
-- **Amazon India:** collects products per search query, shows the top 300 rows, and can **Load 5 pages** directly using the page's own session. Close it with `✕`, dragging the header down, or tapping the dimmed backdrop.
+Price History opens in the Price History Android app (`in.pricehistory.app`); without it, the link is copied and the matching `pricehistoryapp.com` page opens.
 
-### Price history
-
-Tapping a trend-line button shares the product link to the **Price History** Android app (`in.pricehistory.app`). If that app isn't installed, the link is copied to your clipboard and the matching store page opens on `pricehistoryapp.com` (Meesho: home page).
-
-- On Amazon's first page load after the patch initializes, the native share bridge isn't attached yet, so it copies the link and opens the site; from the second page onward it opens the Price History app directly.
-
-### Native Sort menus
-
-The patch also adds **Most rated** and **Top rated** (and **Best rated** on Amazon) to each app's own Sort menu:
-
-| App | Where |
-|---|---|
-| Amazon India | Filters → **Sort by** |
-| Flipkart | **Sort & Filter** → **Sort** tab |
-| Myntra | Bottom **Sort** sheet |
-| Meesho | **Sort** sheet |
-
-Picking another sort turns our mode back off. If Flipkart's cached Filters page hides the new entries after an update, clear the app's data.
+The patch also adds **Most rated** / **Top rated** (and **Best rated** on Amazon) to each app's own Sort menu: Amazon *Filters → Sort by*, Flipkart *Sort & Filter → Sort*, Myntra and Meesho *Sort* sheet. Picking another sort turns ours off. If Flipkart's cached Filters page hides the new entries after an update, clear the app's data.
 
 ## Install
 
@@ -108,11 +85,9 @@ Flipkart, Myntra, and Meesho share one programmatic Android view layer (`SortOve
 
 ## Tested on
 
-Driven on a Motorola edge 50 fusion (Android 16) across **Amazon India 32.20.2.300**, **Flipkart 9.16**, **Myntra 4.2611.16**, and **Meesho 30.2**, installed alongside the originals.
+Motorola edge 50 fusion (Android 16) with **Amazon India 32.20.2.300**, **Flipkart 9.16**, **Myntra 4.2611.16**, and **Meesho 30.2**, installed alongside the originals.
 
-Known rough edges:
-- On Amazon, *Hide ads*, *4★+*, and *Load 5 pages* were not re-checked after 1.0.0; the Ranked sheet is closed via `✕`, drag-down, or backdrop tap rather than Back.
-- The product-page trend line, Saved list, Settings sheet, and PDP Product Tools hold card were verified end to end on device for Flipkart; live BYOK AI calls and Amazon/Myntra/Meesho visual checks are left for manual confirmation on device.
+Known gaps: the keyboard-aware sheets were verified end to end on Flipkart only; live AI calls and Amazon/Myntra/Meesho visual checks are left for manual confirmation. On Amazon, *Hide ads*, *4★+*, and *Load 5 pages* were not re-checked after 1.0.0.
 
 ## Build
 

@@ -124,4 +124,31 @@ public class Option2ToolsTest {
         assertEquals("Go with #1 for best bang for buck.", AiClient.stripPicksLine(raw));
         assertEquals(Arrays.asList(0, 2), AiClient.parsePickIndices(raw, 5));
     }
+
+    @Test
+    public void missingConfigMessageDistinguishesMissingKeyFromMissingModel() {
+        AiSettings.Config noKey = new AiSettings.Config(
+            AiSettings.Provider.GEMINI, "", "", "gemini-2.5-flash", "", AiSettings.ResponseMode.CONCISE, true);
+        assertEquals("Set your API key in Settings first", AiSettings.missingConfigMessage(noKey));
+
+        AiSettings.Config keyOnly = new AiSettings.Config(
+            AiSettings.Provider.GEMINI, "AIzaOnlyKey", "", "", "", AiSettings.ResponseMode.CONCISE, true);
+        assertTrue(keyOnly.hasApiKeyOnly());
+        assertFalse(keyOnly.hasKey());
+        assertEquals("Select an AI model in Settings first", AiSettings.missingConfigMessage(keyOnly));
+
+        AiSettings.Config ready = new AiSettings.Config(
+            AiSettings.Provider.GEMINI, "AIzaOnlyKey", "", "gemini-2.5-flash", "", AiSettings.ResponseMode.CONCISE, true);
+        assertNull(AiSettings.missingConfigMessage(ready));
+    }
+
+    @Test
+    public void rankedStoreAddedCountTracksAdditionsPastCap() {
+        int start = RankedStore.addedCount();
+        for (int i = 0; i < 3005; i++) {
+            RankedStore.add(new Product("P" + i, "Item " + i, 100, 4.5, 10, null, null), 1000L + i);
+        }
+        assertEquals(3000, RankedStore.size());
+        assertEquals(3005, RankedStore.addedCount() - start);
+    }
 }

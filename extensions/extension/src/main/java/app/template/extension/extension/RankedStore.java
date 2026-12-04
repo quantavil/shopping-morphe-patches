@@ -23,6 +23,7 @@ final class RankedStore {
 
     private static final Map<String, Product> sProducts = new LinkedHashMap<>();
     private static long sLastAdd;
+    private static int sAddedCount;
 
     /** Adds (or merges) a product. Ads must never be passed in. */
     static synchronized void add(Product p, long nowMs) {
@@ -44,16 +45,23 @@ final class RankedStore {
                 return;
             }
             p = new Product(p.id, title, price, rating, count, url, img);
-        } else if (sProducts.size() >= MAX_PRODUCTS) {
-            // Drop the oldest entry to stay bounded.
-            String first = sProducts.keySet().iterator().next();
-            sProducts.remove(first);
+        } else {
+            if (sProducts.size() >= MAX_PRODUCTS) {
+                // Drop the oldest entry to stay bounded.
+                String first = sProducts.keySet().iterator().next();
+                sProducts.remove(first);
+            }
+            sAddedCount++;
         }
         sProducts.put(p.id, p);
     }
 
     static synchronized int size() {
         return sProducts.size();
+    }
+
+    static synchronized int addedCount() {
+        return sAddedCount;
     }
 
     static synchronized void clear() {

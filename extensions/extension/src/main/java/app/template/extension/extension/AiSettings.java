@@ -196,6 +196,24 @@ final class AiSettings {
         return load(context).hasKey();
     }
 
+    static boolean hasApiKeyOnly(Context context) {
+        return load(context).hasApiKeyOnly();
+    }
+
+    static String missingConfigMessage(Context context) {
+        return missingConfigMessage(load(context));
+    }
+
+    static String missingConfigMessage(Config cfg) {
+        if (cfg == null || !cfg.hasApiKeyOnly()) {
+            return "Set your API key in Settings first";
+        }
+        if (cfg.activeModel().isEmpty()) {
+            return "Select an AI model in Settings first";
+        }
+        return null;
+    }
+
     static boolean isAiEnabled(Context context) {
         return load(context).enabled;
     }

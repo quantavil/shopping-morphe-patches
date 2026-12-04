@@ -68,6 +68,10 @@ public class AmazonSortScriptTest {
         assertTrue(JS.contains("function bayes(r, n)"));
         assertTrue(JS.contains("MIN_RATING = 4"));
         assertTrue(JS.contains("window.__morpheKb"));
+        assertTrue(JS.contains("accentTint:"));
+        assertTrue(JS.contains("cmp(panel.mode, a, b)"));
+        assertFalse(JS.contains("score(b)"));
+        assertTrue(JS.contains("loadSeq++; panel.loadingMore = false; store.clear(); panel.lastPage = 0;"));
     }
 
     @Test

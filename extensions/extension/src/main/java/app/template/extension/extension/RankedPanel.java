@@ -133,9 +133,10 @@ final class RankedPanel {
         segLp.setMargins(dp(activity, 16), dp(activity, 4), dp(activity, 16), dp(activity, 8));
         sheet.addView(segmented, segLp);
 
-        // Sort chips: Most rated / Top rated / Best rated
+        // Sort chips: Most rated / Top rated / Best rated + Copy JSON button
         final LinearLayout sortChips = new LinearLayout(activity);
         sortChips.setOrientation(LinearLayout.HORIZONTAL);
+        sortChips.setGravity(Gravity.CENTER_VERTICAL);
         final TextView most = text(activity, 11, true, theme.onSurface);
         most.setText("Most rated");
         most.setGravity(Gravity.CENTER);
@@ -148,14 +149,25 @@ final class RankedPanel {
         best.setText("Best rated");
         best.setGravity(Gravity.CENTER);
         best.setPadding(dp(activity, 10), dp(activity, 5), dp(activity, 10), dp(activity, 5));
+        final ImageView copyJsonBtn = new ImageView(activity);
+        copyJsonBtn.setImageDrawable(new CopyIcon(theme.subtle));
+        copyJsonBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        copyJsonBtn.setPadding(dp(activity, 7), dp(activity, 7), dp(activity, 7), dp(activity, 7));
+        copyJsonBtn.setContentDescription("Copy JSON");
+        copyJsonBtn.setClickable(true);
+        copyJsonBtn.setBackground(round(dp(activity, 14), theme.chip));
         LinearLayout.LayoutParams scLp1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         LinearLayout.LayoutParams scLp2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         scLp2.leftMargin = dp(activity, 6);
         LinearLayout.LayoutParams scLp3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         scLp3.leftMargin = dp(activity, 6);
+        View chipSpacer = new View(activity);
+        LinearLayout.LayoutParams copyLp = new LinearLayout.LayoutParams(dp(activity, 30), dp(activity, 30));
         sortChips.addView(most, scLp1);
         sortChips.addView(topRated, scLp2);
         sortChips.addView(best, scLp3);
+        sortChips.addView(chipSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
+        sortChips.addView(copyJsonBtn, copyLp);
         LinearLayout.LayoutParams scRowLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         scRowLp.setMargins(dp(activity, 16), 0, dp(activity, 16), dp(activity, 8));
@@ -166,6 +178,19 @@ final class RankedPanel {
         list.setDividerHeight(1);
         list.setSelector(new ColorDrawable(Color.TRANSPARENT));
         list.setClipToPadding(false);
+        LinearLayout footerWrap = new LinearLayout(activity);
+        footerWrap.setOrientation(LinearLayout.VERTICAL);
+        footerWrap.setGravity(Gravity.CENTER);
+        footerWrap.setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 14));
+        final TextView loadMoreBtn = text(activity, 12, true, theme.onSurface);
+        loadMoreBtn.setText("Load more");
+        loadMoreBtn.setGravity(Gravity.CENTER);
+        loadMoreBtn.setBackground(round(dp(activity, 16), theme.chip));
+        loadMoreBtn.setPadding(dp(activity, 18), dp(activity, 9), dp(activity, 18), dp(activity, 9));
+        loadMoreBtn.setClickable(true);
+        footerWrap.addView(loadMoreBtn, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        list.addFooterView(footerWrap, null, false);
         final Runnable[] refreshHolder = new Runnable[1];
         final Adapter adapter = new Adapter(activity, theme, new Runnable() {
             @Override public void run() {
@@ -208,11 +233,8 @@ final class RankedPanel {
 
         android.widget.HorizontalScrollView chipScroll = new android.widget.HorizontalScrollView(activity);
         chipScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout chipRow = new LinearLayout(activity);
+        final LinearLayout chipRow = new LinearLayout(activity);
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
-        String[] presets = savedMode
-            ? new String[]{"Best bang for buck", "Pick winner", "Compare saved"}
-            : new String[]{"Best bang for buck", "Most reliable", "Compare top 3"};
         chipScroll.addView(chipRow);
         LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -245,6 +267,8 @@ final class RankedPanel {
         sheet.addView(dock);
 
         final List<Product> currentItems = new ArrayList<>();
+        final boolean[] loadingMore = {false};
+        final int[] loadGen = {0};
         final Runnable refresh = new Runnable() {
             @Override public void run() {
                 boolean isSaved = inSaved[0];
@@ -255,23 +279,40 @@ final class RankedPanel {
                 currentItems.addAll(source);
                 List<Ranker.Row> rows = isSaved ? wrapSaved(source) : Ranker.collapse(source);
                 adapter.set(rows);
+                boolean showFooter = !inChat[0] && !isSaved && !rows.isEmpty();
+                loadMoreBtn.setVisibility(showFooter ? View.VISIBLE : View.GONE);
+                loadMoreBtn.setText(loadingMore[0] ? "Loading…" : "Load more");
+                loadMoreBtn.setEnabled(!loadingMore[0]);
+                loadMoreBtn.setAlpha(loadingMore[0] ? 0.65f : 1f);
                 int total = isSaved ? SavedStore.size(activity) : RankedStore.size();
+                int rankedCount = RankedStore.size();
+                int savedCount = SavedStore.size(activity);
+                segmented.setVisibility(View.VISIBLE);
+                select(rankedTab, theme, !isSaved);
+                select(savedTab, theme, isSaved);
                 if (inChat[0]) {
                     backBtn.setVisibility(View.VISIBLE);
-                    segmented.setVisibility(View.GONE);
+                    rankedTab.setText("@ranked (" + rankedCount + ")");
+                    savedTab.setText("@saved (" + savedCount + ")");
                     sortChips.setVisibility(View.GONE);
                     list.setVisibility(View.GONE);
                     empty.setVisibility(View.GONE);
                     chatScroll.setVisibility(View.VISIBLE);
                     title.setText("✦ AI Chat");
-                    subtitle.setText(source.size() + (source.size() == 1 ? " item" : " items") + " in context");
+                    subtitle.setText((isSaved ? "@saved" : "@ranked") + " · " + source.size()
+                        + (source.size() == 1 ? " item" : " items") + " in context");
                     boolean hasMsgs = chatLog.getChildCount() > 0;
                     clear.setAlpha(hasMsgs ? 1f : 0.35f);
                     clear.setEnabled(hasMsgs);
-                    aiInput.setHint("Ask follow-up…");
+                    aiInput.setHint(AiSettings.hasKey(activity)
+                        ? ("Ask " + (isSaved ? "@saved" : "@ranked") + "…")
+                        : (AiSettings.hasApiKeyOnly(activity)
+                            ? "Select AI model in Settings…"
+                            : "Set API key in Settings to use AI…"));
                 } else {
                     backBtn.setVisibility(View.GONE);
-                    segmented.setVisibility(View.VISIBLE);
+                    rankedTab.setText("Ranked");
+                    savedTab.setText("Saved");
                     sortChips.setVisibility(View.VISIBLE);
                     list.setVisibility(View.VISIBLE);
                     empty.setText(isSaved
@@ -283,17 +324,18 @@ final class RankedPanel {
                     subtitle.setText(isSaved
                         ? (total + (total == 1 ? " saved item" : " saved items") + " · kept across sessions")
                         : subtitle(total, source.size(), rows.size()));
-                    select(rankedTab, theme, !isSaved);
-                    select(savedTab, theme, isSaved);
                     select(most, theme, sMode == SortState.Mode.COUNT);
                     select(topRated, theme, sMode == SortState.Mode.RATING);
                     select(best, theme, sMode == SortState.Mode.BEST);
+                    copyJsonBtn.setAlpha(source.isEmpty() ? 0.35f : 1f);
                     clear.setAlpha(total == 0 ? 0.35f : 1f);
                     clear.setEnabled(total > 0);
                     clear.setContentDescription(isSaved ? "Clear saved list" : "Clear ranked list");
                     aiInput.setHint(AiSettings.hasKey(activity)
-                        ? "Ask AI about these " + source.size() + " items…"
-                        : "Set API key in Settings to use AI…");
+                        ? ("Ask " + (isSaved ? "@saved" : "@ranked") + " (" + source.size() + " items)…")
+                        : (AiSettings.hasApiKeyOnly(activity)
+                            ? "Select AI model in Settings…"
+                            : "Set API key in Settings to use AI…"));
                 }
             }
         };
@@ -307,8 +349,9 @@ final class RankedPanel {
 
         final java.util.function.Consumer<String> askAi = new java.util.function.Consumer<String>() {
             @Override public void accept(final String query) {
-                if (!AiSettings.hasKey(activity)) {
-                    toast(activity, "Set your API key in Settings first");
+                String missing = AiSettings.missingConfigMessage(activity);
+                if (missing != null) {
+                    toast(activity, missing);
                     SettingsSheet.show(activity, refresh);
                     return;
                 }
@@ -323,7 +366,7 @@ final class RankedPanel {
                 refresh.run();
 
                 TextView userBubble = text(activity, 13, false, theme.onAccent);
-                userBubble.setText(q);
+                userBubble.setText((inSaved[0] ? "@saved · " : "@ranked · ") + q);
                 userBubble.setBackground(round(dp(activity, 14), theme.accent));
                 userBubble.setPadding(dp(activity, 12), dp(activity, 9), dp(activity, 12), dp(activity, 9));
                 LinearLayout.LayoutParams ubLp = new LinearLayout.LayoutParams(
@@ -378,19 +421,53 @@ final class RankedPanel {
             }
         };
 
-        for (final String preset : presets) {
-            TextView chip = text(activity, 11, true, theme.onSurface);
-            chip.setText(preset);
-            chip.setBackground(round(dp(activity, 14), theme.chip));
-            chip.setPadding(dp(activity, 10), dp(activity, 5), dp(activity, 10), dp(activity, 5));
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            clp.rightMargin = dp(activity, 6);
-            chip.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { askAi.accept(preset); }
-            });
-            chipRow.addView(chip, clp);
-        }
+        final Runnable rebuildChips = new Runnable() {
+            @Override public void run() {
+                chipRow.removeAllViews();
+                String[] presets = inSaved[0]
+                    ? new String[]{"Best bang for buck", "Pick winner", "Compare saved"}
+                    : new String[]{"Best bang for buck", "Most reliable", "Compare top 3"};
+                for (final String preset : presets) {
+                    TextView chip = text(activity, 11, true, theme.onSurface);
+                    chip.setText(preset);
+                    chip.setBackground(round(dp(activity, 14), theme.chip));
+                    chip.setPadding(dp(activity, 10), dp(activity, 5), dp(activity, 10), dp(activity, 5));
+                    LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    clp.rightMargin = dp(activity, 6);
+                    chip.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) { askAi.accept(preset); }
+                    });
+                    chipRow.addView(chip, clp);
+                }
+            }
+        };
+        rebuildChips.run();
+        copyJsonBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (currentItems.isEmpty()) {
+                    toast(activity, "Nothing to copy yet");
+                    return;
+                }
+                try {
+                    org.json.JSONArray arr = new org.json.JSONArray();
+                    for (Product p : currentItems) {
+                        arr.put(SavedStore.productToJson(p));
+                    }
+                    android.content.ClipboardManager cb = (android.content.ClipboardManager)
+                        activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                    if (cb != null) {
+                        cb.setPrimaryClip(android.content.ClipData.newPlainText(
+                            inSaved[0] ? "Morphe Saved JSON" : "Morphe Ranked JSON", arr.toString(2)));
+                        toast(activity, "Copied " + currentItems.size() + " items as JSON");
+                    } else {
+                        toast(activity, "Clipboard unavailable");
+                    }
+                } catch (Throwable t) {
+                    toast(activity, "Failed to copy JSON");
+                }
+            }
+        });
         sendBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String q = aiInput.getText().toString().trim();
@@ -418,16 +495,18 @@ final class RankedPanel {
             @Override public void onClick(View v) {
                 if (!inSaved[0]) return;
                 inSaved[0] = false;
+                rebuildChips.run();
                 refresh.run();
-                list.setSelection(0);
+                if (!inChat[0]) list.setSelection(0);
             }
         });
         savedTab.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (inSaved[0]) return;
                 inSaved[0] = true;
+                rebuildChips.run();
                 refresh.run();
-                list.setSelection(0);
+                if (!inChat[0]) list.setSelection(0);
             }
         });
         most.setOnClickListener(new View.OnClickListener() {
@@ -466,11 +545,60 @@ final class RankedPanel {
                     toast(activity, "Saved list cleared.");
                 } else {
                     if (RankedStore.size() == 0) return;
+                    loadGen[0]++;
+                    loadingMore[0] = false;
                     RankedStore.clear();
                     chatLog.removeAllViews();
                     refresh.run();
                     toast(activity, "Cleared. Products you scroll to from now on are collected again.");
                 }
+            }
+        });
+        loadMoreBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (loadingMore[0] || inSaved[0] || inChat[0]) return;
+                final View target = findScrollableTarget(activity);
+                if (target == null) {
+                    toast(activity, "No scrollable list found on this screen");
+                    return;
+                }
+                loadingMore[0] = true;
+                final int myGen = ++loadGen[0];
+                final int startAdded = RankedStore.addedCount();
+                loadMoreBtn.setText("Loading…");
+                loadMoreBtn.setEnabled(false);
+                loadMoreBtn.setAlpha(0.65f);
+                final int maxSteps = 5;
+                final int[] step = {0};
+                final Runnable tick = new Runnable() {
+                    @Override public void run() {
+                        if (myGen != loadGen[0]) return;
+                        if (!dialog.isShowing() || activity.isFinishing()
+                                || activity.isDestroyed() || inSaved[0] || inChat[0]) {
+                            loadingMore[0] = false;
+                            return;
+                        }
+                        if (step[0] < maxSteps) {
+                            View scroller = findScrollableTarget(activity);
+                            if (scroller != null) {
+                                int dy = Math.max(dp(activity, 320), (int) (scroller.getHeight() * 0.85f));
+                                if (scroller instanceof android.widget.AbsListView) {
+                                    ((android.widget.AbsListView) scroller).scrollListBy(dy);
+                                } else {
+                                    scroller.scrollBy(0, dy);
+                                }
+                            }
+                            step[0]++;
+                            sheet.postDelayed(this, 850L);
+                        } else {
+                            loadingMore[0] = false;
+                            refresh.run();
+                            int added = Math.max(0, RankedStore.addedCount() - startAdded);
+                            toast(activity, added > 0 ? ("+" + added + " new products") : "No more products loaded");
+                        }
+                    }
+                };
+                sheet.post(tick);
             }
         });
         list.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
@@ -488,13 +616,13 @@ final class RankedPanel {
         OverlayTheme.showBottomSheetWindow(activity, dialog, 0.88f, true);
     }
 
-    private static View buildChatProductCard(final Activity activity, OverlayTheme theme,
+    private static View buildChatProductCard(final Activity activity, final OverlayTheme theme,
                                              final Product p, int rankNum, final Runnable onOpen) {
         LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setBackground(round(dp(activity, 12), theme.surface));
-        card.setPadding(dp(activity, 10), dp(activity, 8), dp(activity, 10), dp(activity, 8));
+        card.setPadding(dp(activity, 10), dp(activity, 9), dp(activity, 10), dp(activity, 9));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.topMargin = dp(activity, 6);
@@ -503,39 +631,96 @@ final class RankedPanel {
         ImageView thumb = new ImageView(activity);
         thumb.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         thumb.setBackground(round(dp(activity, 6), Color.WHITE));
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(dp(activity, 40), dp(activity, 48));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 60));
         tlp.rightMargin = dp(activity, 10);
         card.addView(thumb, tlp);
-        ImageLoader.load(thumb, p.imageUrl, dp(activity, 80), dp(activity, 96));
+        ImageLoader.load(thumb, p.imageUrl, dp(activity, 96), dp(activity, 120));
 
         LinearLayout info = new LinearLayout(activity);
         info.setOrientation(LinearLayout.VERTICAL);
-        TextView t = text(activity, 12, true, theme.onSurface);
+        TextView t = text(activity, 13, true, theme.onSurface);
         t.setText("#" + rankNum + " " + p.title);
-        t.setMaxLines(1);
+        t.setMaxLines(2);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         info.addView(t);
-        StringBuilder meta = new StringBuilder();
+
+        LinearLayout meta = new LinearLayout(activity);
+        meta.setOrientation(LinearLayout.HORIZONTAL);
+        meta.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mlp.topMargin = dp(activity, 5);
+
         String pr = priceText(p);
-        if (!pr.isEmpty()) meta.append(pr);
+        if (!pr.isEmpty()) {
+            TextView pv = text(activity, 12, true, theme.onSurface);
+            pv.setText(pr);
+            pv.setSingleLine(true);
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            plp.rightMargin = dp(activity, 6);
+            meta.addView(pv, plp);
+        }
         if (p.hasRating()) {
-            if (meta.length() > 0) meta.append(" · ");
-            meta.append(String.format(Locale.US, "★ %.1f", p.rating));
+            TextView rv = text(activity, 11, true, Color.WHITE);
+            rv.setText(String.format(Locale.US, "★ %.1f", p.rating));
+            rv.setBackground(round(dp(activity, 6), 0xFF2E8B57));
+            rv.setPadding(dp(activity, 5), dp(activity, 1), dp(activity, 5), dp(activity, 1));
+            rv.setSingleLine(true);
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rlp.rightMargin = dp(activity, 6);
+            meta.addView(rv, rlp);
         }
         String ct = countText(p);
-        if (!ct.isEmpty()) {
-            if (meta.length() > 0) meta.append(" · ");
-            meta.append(ct);
+        String shownCt = ct.isEmpty() && !p.hasRating() ? "no rating shown" : ct;
+        if (!shownCt.isEmpty()) {
+            TextView cv = text(activity, 11, false, theme.subtle);
+            cv.setText(shownCt);
+            cv.setSingleLine(true);
+            cv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            meta.addView(cv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
-        TextView sub = text(activity, 11, false, theme.subtle);
-        sub.setText(meta.length() > 0 ? meta.toString() : "Tap to open");
-        info.addView(sub);
+        info.addView(meta, mlp);
         card.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView go = text(activity, 12, true, theme.accent);
-        go.setText("Open ›");
-        go.setPadding(dp(activity, 8), dp(activity, 4), dp(activity, 2), dp(activity, 4));
-        card.addView(go);
+        final ImageView save = new ImageView(activity);
+        save.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        save.setPadding(dp(activity, 8), dp(activity, 8), dp(activity, 8), dp(activity, 8));
+        save.setContentDescription("Save item");
+        save.setClickable(true);
+        save.setBackground(round(dp(activity, 16), theme.chip));
+        boolean isSaved = SavedStore.contains(activity, p.id);
+        save.setImageDrawable(new BookmarkIcon(isSaved ? theme.accent : theme.subtle, isSaved));
+        save.setAlpha(isSaved ? 1f : 0.65f);
+        save.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean added = SavedStore.toggle(activity, p);
+                save.setImageDrawable(new BookmarkIcon(added ? theme.accent : theme.subtle, added));
+                save.setAlpha(added ? 1f : 0.65f);
+                toast(activity, added ? "Saved to shortlist" : "Removed from Saved");
+            }
+        });
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(activity, 34), dp(activity, 34));
+        slp.leftMargin = dp(activity, 6);
+        card.addView(save, slp);
+
+        if (PriceHistory.supports(p.url)) {
+            ImageView hist = new ImageView(activity);
+            hist.setImageDrawable(new TrendIcon(theme.accent));
+            hist.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            hist.setPadding(dp(activity, 8), dp(activity, 8), dp(activity, 8), dp(activity, 8));
+            hist.setContentDescription("Price history");
+            hist.setClickable(true);
+            hist.setBackground(round(dp(activity, 16), theme.chip));
+            hist.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { PriceHistory.open(activity, p.url); }
+            });
+            LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(activity, 34), dp(activity, 34));
+            hlp.leftMargin = dp(activity, 5);
+            card.addView(hist, hlp);
+        }
+
         card.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { onOpen.run(); }
         });
@@ -818,5 +1003,29 @@ final class RankedPanel {
 
     private static void select(TextView t, OverlayTheme theme, boolean on) {
         pill(t, theme, on, Color.TRANSPARENT);
+    }
+
+    private static View findScrollableTarget(Activity activity) {
+        android.view.Window w = activity.getWindow();
+        if (w == null) return null;
+        return findBestScrollable(w.getDecorView(), null, new int[]{0});
+    }
+
+    private static View findBestScrollable(View v, View best, int[] bestArea) {
+        if (v == null || v.getVisibility() != View.VISIBLE || !v.isShown()) return best;
+        if (v.canScrollVertically(1)) {
+            int area = v.getWidth() * v.getHeight();
+            if (area > bestArea[0]) {
+                bestArea[0] = area;
+                best = v;
+            }
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup vg = (ViewGroup) v;
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                best = findBestScrollable(vg.getChildAt(i), best, bestArea);
+            }
+        }
+        return best;
     }
 }

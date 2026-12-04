@@ -37,6 +37,28 @@ public final class SortByRatingsHelper {
     private static final String TAG = "MorpheSort";
     private static final int MEESHO_SORT_PAGE_SIZE = 100;
 
+    private static final java.util.WeakHashMap<WebView, Boolean> sBridgesBound =
+        new java.util.WeakHashMap<>();
+
+    /**
+     * Binds {@code MorpheHistory} and {@code MorpheTools} before the page commits so
+     * they are available on the very first document in a WebView.
+     */
+    public static void registerAmazonBridges(WebView webView, String url) {
+        if (webView == null) return;
+        if (url != null && !url.toLowerCase().contains("amazon.")) return;
+        try {
+            synchronized (sBridgesBound) {
+                if (Boolean.TRUE.equals(sBridgesBound.get(webView))) return;
+                sBridgesBound.put(webView, Boolean.TRUE);
+            }
+            webView.addJavascriptInterface(new PriceHistory.Bridge(webView), "MorpheHistory");
+            webView.addJavascriptInterface(new MorpheToolsBridge(webView), "MorpheTools");
+        } catch (Throwable t) {
+            Log.d(TAG, "amazon bridge register failed: " + t);
+        }
+    }
+
     /**
      * Injects the Amazon sort / hide-ads UI. Called on every page load and
      * every time a web fragment is shown; the script itself stays idle on
@@ -49,9 +71,7 @@ public final class SortByRatingsHelper {
         if (webView == null) return;
         if (url != null && !url.toLowerCase().contains("amazon.")) return;
         try {
-            // Takes effect from the next page load; the script copes without it on this one.
-            webView.addJavascriptInterface(new PriceHistory.Bridge(webView), "MorpheHistory");
-            webView.addJavascriptInterface(new MorpheToolsBridge(webView), "MorpheTools");
+            registerAmazonBridges(webView, url);
             webView.evaluateJavascript(AmazonSortScript.JS, null);
         } catch (Throwable t) {
             Log.d(TAG, "amazon inject failed: " + t);
