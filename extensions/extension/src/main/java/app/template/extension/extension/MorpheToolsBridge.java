@@ -20,9 +20,68 @@ import java.util.List;
 final class MorpheToolsBridge {
 
     private final WebView webView;
+    private int lastVisDp = -1;
 
     MorpheToolsBridge(WebView webView) {
         this.webView = webView;
+        attachKeyboardListener(webView);
+    }
+
+    private int computeVisibleHeightDp(WebView target, android.view.View decor) {
+        android.graphics.Rect visible = new android.graphics.Rect();
+        decor.getWindowVisibleDisplayFrame(visible);
+        android.graphics.Rect wvVisible = new android.graphics.Rect();
+        int[] loc = new int[2];
+        target.getLocationOnScreen(loc);
+        int bottom = target.getGlobalVisibleRect(wvVisible)
+            ? Math.min(wvVisible.bottom, visible.bottom)
+            : visible.bottom;
+        int visPx = Math.max(0, bottom - loc[1]);
+        float density = target.getResources().getDisplayMetrics().density;
+        return density > 0f ? Math.round(visPx / density) : visPx;
+    }
+
+    private void attachKeyboardListener(final WebView wv) {
+        final Activity act = activityOf(wv.getContext());
+        if (act == null || act.getWindow() == null) return;
+        final android.view.View decor = act.getWindow().getDecorView();
+        final java.lang.ref.WeakReference<WebView> ref = new java.lang.ref.WeakReference<>(wv);
+        final android.view.ViewTreeObserver.OnGlobalLayoutListener listener =
+            new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+                @Override public void onGlobalLayout() {
+                    WebView target = ref.get();
+                    if (target == null || !target.isAttachedToWindow()) {
+                        decor.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                        return;
+                    }
+                    int visDp = computeVisibleHeightDp(target, decor);
+                    if (visDp > 0 && visDp != lastVisDp) {
+                        lastVisDp = visDp;
+                        final int sendDp = visDp;
+                        target.post(new Runnable() {
+                            @Override public void run() {
+                                WebView t = ref.get();
+                                if (t != null) {
+                                    t.evaluateJavascript("window.__morpheKb&&window.__morpheKb(" + sendDp + ")", null);
+                                }
+                            }
+                        });
+                    }
+                }
+            };
+        decor.getViewTreeObserver().addOnGlobalLayoutListener(listener);
+    }
+
+    @JavascriptInterface
+    public int getVisibleHeightDp() {
+        Activity act = activityOf(webView.getContext());
+        if (act == null || act.getWindow() == null) return 0;
+        return computeVisibleHeightDp(webView, act.getWindow().getDecorView());
+    }
+
+    @JavascriptInterface
+    public boolean isAiEnabled() {
+        return AiSettings.isAiEnabled(webView.getContext());
     }
 
     @JavascriptInterface
@@ -33,6 +92,17 @@ final class MorpheToolsBridge {
     @JavascriptInterface
     public int savedCount() {
         return SavedStore.size(webView.getContext());
+    }
+
+    @JavascriptInterface
+    public String getSavedJson() {
+        JSONArray arr = new JSONArray();
+        for (Product p : SavedStore.list(webView.getContext())) {
+            try {
+                arr.put(SavedStore.productToJson(p));
+            } catch (Throwable ignored) {}
+        }
+        return arr.toString();
     }
 
     @JavascriptInterface

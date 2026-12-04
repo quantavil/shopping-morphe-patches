@@ -160,8 +160,8 @@ public class RankedSheetTest {
         assertEquals("1 rating", RankedPanel.countText(p("a", "t", 1, 4, 1)));
         assertEquals("2M ratings", RankedPanel.countText(p("a", "t", 1, 4, 2_000_000)));
         assertEquals("", RankedPanel.countText(p("a", "t", 1, 4, -1)));
-        assertEquals("+1 colour", RankedPanel.variantText(1));
-        assertEquals("+3 colours", RankedPanel.variantText(3));
+        assertEquals("+1", RankedPanel.variantText(1));
+        assertEquals("+3", RankedPanel.variantText(3));
         assertEquals("", RankedPanel.variantText(0));
         assertEquals("₹1,299", RankedPanel.priceText(p("a", "t", 1299, 4, 1)));
         assertEquals("", RankedPanel.priceText(p("a", "t", -1, 4, 1)));

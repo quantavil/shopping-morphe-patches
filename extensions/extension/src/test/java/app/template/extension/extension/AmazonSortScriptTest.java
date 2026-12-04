@@ -20,7 +20,6 @@ public class AmazonSortScriptTest {
         // A doubled backslash would turn every regex in the script into a different one.
         // whitespace class (with a non-breaking space, written either as an escape or literally)
         assertTrue(JS.contains(".replace(/[\\s"));
-        assertTrue(JS.contains("<script[\\s\\S]*?<\\/script>"));
         assertFalse(JS.contains("\\\\s"));
         assertFalse(JS.contains("\\\\u"));
     }
@@ -33,7 +32,8 @@ public class AmazonSortScriptTest {
             assertTrue(id, JS.contains("'" + id + "'"));
         }
         assertTrue(JS.contains("function compactRow("));
-        assertTrue(JS.contains("'Ranked list'"));
+        assertTrue(JS.contains("compactBox(inlineRow, 'List'"));
+        assertTrue(JS.contains("'✦ Ask AI'"));
         // The old stack of four pills is gone.
         assertFalse(JS.contains("morphe-sort-ratings"));
     }
@@ -63,12 +63,11 @@ public class AmazonSortScriptTest {
     }
 
     @Test
-    public void offersAllModesTheFilterAndCrossPageLoading() {
+    public void offersAllModesAndMinFourFilter() {
         assertTrue(JS.contains("'count'") && JS.contains("'rating'") && JS.contains("'best'"));
         assertTrue(JS.contains("function bayes(r, n)"));
         assertTrue(JS.contains("MIN_RATING = 4"));
-        assertTrue(JS.contains("credentials: 'include'")); // same-origin, the page's own session
-        assertTrue(JS.contains("searchParams.set('page'"));
+        assertTrue(JS.contains("window.__morpheKb"));
     }
 
     @Test
@@ -100,7 +99,7 @@ public class AmazonSortScriptTest {
         assertTrue(JS.contains("function openPdpCard()"));
         assertTrue(JS.contains("window.MorpheTools"));
         assertTrue(JS.contains("'" + BookmarkIcon.SVG_PATH + "'"));
-        assertTrue(JS.contains("'Saved list'"));
+        assertTrue(JS.contains("compactBox(inlineRow, 'Saved'"));
         assertTrue(JS.contains("'Settings'"));
         assertTrue(JS.contains("https://pricehistoryapp.com/amazon-price-history"));
         assertFalse(JS.contains("\\\\/(?:dp"));

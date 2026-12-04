@@ -159,11 +159,13 @@ final class PdpToolsSheet {
             }
         });
         twoCol.addView(copyTile, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final boolean aiEnabled = AiSettings.isAiEnabled(activity);
         LinearLayout.LayoutParams tcLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tcLp.bottomMargin = dp(activity, 14);
+        tcLp.bottomMargin = aiEnabled ? dp(activity, 14) : 0;
         card.addView(twoCol, tcLp);
 
+        if (aiEnabled) {
         // Divider + ✦ AI Verdict section (clean, no gear/model pill)
         View div = OverlayTheme.divider(activity, theme);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
@@ -231,6 +233,7 @@ final class PdpToolsSheet {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rblp.topMargin = dp(activity, 10);
         card.addView(replyBox, rblp);
+        }
 
         dialog.setContentView(card);
         dialog.show();

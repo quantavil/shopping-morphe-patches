@@ -196,28 +196,68 @@ final class SortOverlay {
         menu.setClickable(true);
         menu.setVisibility(View.GONE);
 
+        LinearLayout menuHead = new LinearLayout(activity);
+        menuHead.setOrientation(LinearLayout.HORIZONTAL);
+        menuHead.setGravity(Gravity.CENTER_VERTICAL);
+        menuHead.setPadding(dp(activity, 6), dp(activity, 1), dp(activity, 2), dp(activity, 3));
+        TextView menuTitle = new TextView(activity);
+        menuTitle.setText("Morphe");
+        menuTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        menuTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        menuTitle.setTextColor(theme.subtle);
+        menuTitle.setSingleLine(true);
+        menuHead.addView(menuTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView gearBtn = new TextView(activity);
+        gearBtn.setText("⚙");
+        gearBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        gearBtn.setTextColor(theme.subtle);
+        gearBtn.setGravity(Gravity.CENTER);
+        gearBtn.setContentDescription("Settings");
+        gearBtn.setClickable(true);
+        menuHead.addView(gearBtn, new LinearLayout.LayoutParams(dp(activity, 24), dp(activity, 24)));
+
         final CompactRow four = compactRow(activity, theme, "4★+ only");
         final CompactRow ads = compactRow(activity, theme, "Hide ads");
         View divider = new View(activity);
         divider.setBackgroundColor(theme.stroke);
         LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(activity, 1)));
-        divLp.setMargins(dp(activity, 6), dp(activity, 4), dp(activity, 6), dp(activity, 4));
-        final CompactRow ranked = compactRow(activity, theme, "Ranked list");
-        final CompactRow saved = compactRow(activity, theme, "Saved list");
-        View divider2 = new View(activity);
-        divider2.setBackgroundColor(theme.stroke);
-        LinearLayout.LayoutParams divLp2 = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(activity, 1)));
-        divLp2.setMargins(dp(activity, 6), dp(activity, 4), dp(activity, 6), dp(activity, 4));
-        final CompactRow settings = compactRow(activity, theme, "Settings");
+        divLp.setMargins(dp(activity, 4), dp(activity, 4), dp(activity, 4), dp(activity, 4));
+
+        LinearLayout inlineRow = new LinearLayout(activity);
+        inlineRow.setOrientation(LinearLayout.HORIZONTAL);
+        final CompactBox ranked = compactBox(activity, theme, "List");
+        final CompactBox saved = compactBox(activity, theme, "Saved");
+        LinearLayout.LayoutParams boxLp1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams boxLp2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        boxLp2.leftMargin = dp(activity, 4);
+        inlineRow.addView(ranked.root, boxLp1);
+        inlineRow.addView(saved.root, boxLp2);
+
+        final TextView askAiBtn = new TextView(activity);
+        askAiBtn.setText("✦ Ask AI");
+        askAiBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        askAiBtn.setTypeface(null, android.graphics.Typeface.BOLD);
+        askAiBtn.setGravity(Gravity.CENTER);
+        askAiBtn.setSingleLine(true);
+        askAiBtn.setMinimumHeight(dp(activity, 40));
+        askAiBtn.setPadding(dp(activity, 10), dp(activity, 9), dp(activity, 10), dp(activity, 9));
+        int aiTint = (theme.accent & 0x00FFFFFF) | 0x18000000;
+        GradientDrawable aiBg = OverlayTheme.round(dp(activity, 9), aiTint);
+        aiBg.setStroke(Math.max(1, dp(activity, 1)), (theme.accent & 0x00FFFFFF) | 0x44000000);
+        askAiBtn.setBackground(aiBg);
+        askAiBtn.setTextColor(theme.accent);
+        askAiBtn.setClickable(true);
+        LinearLayout.LayoutParams aiLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        aiLp.topMargin = dp(activity, 4);
+
+        menu.addView(menuHead);
         menu.addView(four.root);
         menu.addView(ads.root, rowGapLp(activity));
         menu.addView(divider, divLp);
-        menu.addView(ranked.root);
-        menu.addView(saved.root, rowGapLp(activity));
-        menu.addView(divider2, divLp2);
-        menu.addView(settings.root);
+        menu.addView(inlineRow);
+        menu.addView(askAiBtn, aiLp);
 
         final Runnable[] menuBack = new Runnable[2];
         final Runnable[] hideHolder = new Runnable[1];
@@ -252,9 +292,9 @@ final class SortOverlay {
                 fab.setProduct(product);
                 paintCompactRow(activity, theme, four, SortState.minFour(), SortState.minFour() ? "On" : null);
                 paintCompactRow(activity, theme, ads, SortState.hideAds(), SortState.hideAds() ? "On" : null);
-                paintCompactRow(activity, theme, ranked, false, RankedStore.size() + " ›");
-                paintCompactRow(activity, theme, saved, false, SavedStore.size(activity) + " ›");
-                paintCompactRow(activity, theme, settings, false, AiSettings.hasKey(activity) ? "AI On" : "Setup");
+                paintCompactBox(ranked, String.valueOf(RankedStore.size()));
+                paintCompactBox(saved, String.valueOf(SavedStore.size(activity)));
+                askAiBtn.setVisibility(AiSettings.isAiEnabled(activity) ? View.VISIBLE : View.GONE);
                 if (!fab.dragging) {
                     position(activity, root, fab, menu, menu.getVisibility() == View.VISIBLE);
                 }
@@ -296,7 +336,13 @@ final class SortOverlay {
                 RankedPanel.showSaved(activity);
             }
         });
-        settings.root.setOnClickListener(new View.OnClickListener() {
+        askAiBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                hideMenu.run();
+                RankedPanel.showAi(activity);
+            }
+        });
+        gearBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 hideMenu.run();
                 SettingsSheet.show(activity, refresh);
@@ -673,6 +719,54 @@ final class SortOverlay {
             r.pill.setTextColor(on ? theme.onAccent : theme.subtle);
             r.pill.setTypeface(null, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
         }
+    }
+
+    private static final class CompactBox {
+        final LinearLayout root;
+        final TextView count;
+
+        CompactBox(LinearLayout root, TextView count) {
+            this.root = root;
+            this.count = count;
+        }
+    }
+
+    private static CompactBox compactBox(Activity activity, OverlayTheme theme, String label) {
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER);
+        box.setMinimumHeight(dp(activity, 40));
+        box.setPadding(dp(activity, 10), dp(activity, 9), dp(activity, 10), dp(activity, 9));
+        GradientDrawable bg = OverlayTheme.round(dp(activity, 9), theme.chip);
+        bg.setStroke(Math.max(1, dp(activity, 1)), theme.stroke);
+        box.setBackground(bg);
+        box.setClickable(true);
+
+        TextView title = new TextView(activity);
+        title.setText(label);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        title.setTextColor(theme.onSurface);
+        title.setSingleLine(true);
+        box.addView(title);
+
+        TextView count = new TextView(activity);
+        count.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        count.setTypeface(null, android.graphics.Typeface.BOLD);
+        count.setTextColor(theme.subtle);
+        count.setSingleLine(true);
+        count.setPadding(dp(activity, 5), dp(activity, 1), dp(activity, 5), dp(activity, 1));
+        int badgeBg = theme.dark ? 0x1FFFFFFF : 0x12000000;
+        count.setBackground(OverlayTheme.round(dp(activity, 99), badgeBg));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.leftMargin = dp(activity, 5);
+        box.addView(count, clp);
+        return new CompactBox(box, count);
+    }
+
+    private static void paintCompactBox(CompactBox box, String countText) {
+        box.count.setText(countText);
     }
 
     /** The round button: three shrinking bars (a sort glyph) or a trend line on product pages. */

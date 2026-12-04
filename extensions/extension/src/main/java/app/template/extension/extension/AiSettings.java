@@ -66,6 +66,7 @@ final class AiSettings {
     private static final String K_MODE = "response_mode";
     private static final String K_GEMINI_MODELS = "gemini_models_cache";
     private static final String K_OR_MODELS = "openrouter_models_cache";
+    private static final String K_ENABLED = "ai_enabled";
 
     static final class Config {
         final Provider provider;
@@ -74,15 +75,22 @@ final class AiSettings {
         final String geminiModel;
         final String openrouterModel;
         final ResponseMode responseMode;
+        final boolean enabled;
 
         Config(Provider provider, String geminiKey, String openrouterKey,
                String geminiModel, String openrouterModel, ResponseMode responseMode) {
+            this(provider, geminiKey, openrouterKey, geminiModel, openrouterModel, responseMode, true);
+        }
+
+        Config(Provider provider, String geminiKey, String openrouterKey,
+               String geminiModel, String openrouterModel, ResponseMode responseMode, boolean enabled) {
             this.provider = provider == null ? Provider.GEMINI : provider;
             this.geminiKey = clean(geminiKey);
             this.openrouterKey = clean(openrouterKey);
             this.geminiModel = clean(geminiModel);
             this.openrouterModel = clean(openrouterModel);
             this.responseMode = responseMode == null ? ResponseMode.CONCISE : responseMode;
+            this.enabled = enabled;
         }
 
         String activeKey() {
@@ -111,7 +119,7 @@ final class AiSettings {
     static Config load(Context context) {
         if (sCached != null) return sCached;
         if (context == null) {
-            return new Config(Provider.GEMINI, "", "", "", "", ResponseMode.CONCISE);
+            return new Config(Provider.GEMINI, "", "", "", "", ResponseMode.CONCISE, false);
         }
         try {
             SharedPreferences p = context.getApplicationContext()
@@ -122,12 +130,13 @@ final class AiSettings {
                 p.getString(K_OR_KEY, ""),
                 p.getString(K_GEMINI_MODEL, ""),
                 p.getString(K_OR_MODEL, ""),
-                ResponseMode.parse(p.getString(K_MODE, null))
+                ResponseMode.parse(p.getString(K_MODE, null)),
+                p.getBoolean(K_ENABLED, false)
             );
             sCached = c;
             return c;
         } catch (Throwable ignored) {
-            return new Config(Provider.GEMINI, "", "", "", "", ResponseMode.CONCISE);
+            return new Config(Provider.GEMINI, "", "", "", "", ResponseMode.CONCISE, false);
         }
     }
 
@@ -144,6 +153,7 @@ final class AiSettings {
                 .putString(K_GEMINI_MODEL, config.geminiModel)
                 .putString(K_OR_MODEL, config.openrouterModel)
                 .putString(K_MODE, config.responseMode.name())
+                .putBoolean(K_ENABLED, config.enabled)
                 .apply();
         } catch (Throwable ignored) {}
     }
@@ -184,6 +194,10 @@ final class AiSettings {
 
     static boolean hasKey(Context context) {
         return load(context).hasKey();
+    }
+
+    static boolean isAiEnabled(Context context) {
+        return load(context).enabled;
     }
 
     static void forTest(Config config) {

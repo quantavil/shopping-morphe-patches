@@ -50,9 +50,8 @@ final class AmazonSortScript {
   var AFTER_STARS_RE = /out of 5 stars[.]? ?(?:[0-5][.][0-9] ?)?[(]? ?([0-9][0-9,]*(?:[.][0-9]+)? ?[kKmM]?)/i;
   var STARS_RE = /([0-5](?:[.][0-9]+)?) out of 5/i;
   var MIN_RATING = 4, PRIOR_COUNT = 50, PRIOR_RATING = 4.0;
-  var PAGE_CAP = 5;       // pages fetched per "load more" press
 
-  var seq = 0, scanSeq = 0, timer = null, observer = null;
+  var seq = 0, timer = null, observer = null;
   var cache = new WeakMap();
   var store = new Map();  // asin -> product, across every page seen or fetched
 
@@ -67,7 +66,7 @@ final class AmazonSortScript {
   }
   function saveMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) {} }
   var state = { mode: loadMode(), four: pref(FOUR_KEY), ads: pref(ADS_KEY) };
-  var panel = { mode: state.mode === 'rating' ? 'rating' : 'count', four: state.four, scanned: 0, scanning: false, note: '', top: true };
+  var panel = { mode: state.mode === 'rating' ? 'rating' : 'count', four: state.four, top: true };
   var lastQuery = null;
 
   function text(el) {
@@ -362,6 +361,7 @@ final class AmazonSortScript {
   }
   function trendSvg(color, size) { return svgIcon('__TREND_SVG__', color, size, false); }
   function trashSvg(color, size) { return svgIcon('__TRASH_SVG__', color, size, false); }
+  function sendSvg(color, size) { return svgIcon('__SEND_SVG__', color, size, false); }
   function bookmarkSvg(color, size, filled) { return svgIcon('__BOOKMARK_SVG__', color, size, !!filled); }
 
   // '/dp/<ASIN>' when the page is a product page, else null.
@@ -553,6 +553,21 @@ final class AmazonSortScript {
       + 'font-family:' + FONT + ';-webkit-user-select:none;user-select:none');
     m.id = MENU_ID;
     m.addEventListener('click', function (e) { e.stopPropagation(); });
+    var menuHead = el('div', 'display:flex;align-items:center;justify-content:space-between;padding:1px 2px 3px 6px');
+    var menuTitle = el('span', 'font:700 11px/1 ' + FONT + ';white-space:nowrap', 'Morphe');
+    var gearBtn = el('span', 'width:24px;height:24px;display:flex;align-items:center;justify-content:center;'
+      + 'border-radius:6px;font:13px/1 ' + FONT + ';cursor:pointer;-webkit-tap-highlight-color:transparent', '⚙');
+    gearBtn.setAttribute('role', 'button');
+    gearBtn.setAttribute('aria-label', 'Settings');
+    tap(gearBtn, function () {
+      closeMenu();
+      if (window.MorpheTools && window.MorpheTools.openSettings) window.MorpheTools.openSettings();
+      else toast('Settings unavailable on this page.');
+    });
+    menuHead.appendChild(menuTitle);
+    menuHead.appendChild(gearBtn);
+    m.appendChild(menuHead);
+
     var fourRow = compactRow(m, '4★+ only', function () {
       state.four = !state.four; setPref(FOUR_KEY, state.four);
       toast(state.four ? '4★+: products rated below 4 are hidden' : '4★+: off');
@@ -566,23 +581,41 @@ final class AmazonSortScript {
       refresh();
     });
     adsRow.root.style.marginTop = '2px';
-    var div = el('div', 'height:1px;margin:4px 6px');
+    var div = el('div', 'height:1px;margin:4px 4px');
     m.appendChild(div);
-    var rankedRow = compactRow(m, 'Ranked list', function () { closeMenu(); togglePanel(); });
-    var savedRow = compactRow(m, 'Saved list', function () {
+
+    function compactBox(parent, label, onTap) {
+      var box = el('div', 'flex:1;min-width:0;min-height:40px;padding:9px 10px;border-radius:10px;'
+        + 'display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;'
+        + 'box-sizing:border-box;-webkit-tap-highlight-color:transparent;font:700 13px/1 ' + FONT);
+      var t = el('span', 'white-space:nowrap', label);
+      var cnt = el('span', 'font:700 11px/1 ' + FONT + ';padding:2px 6px;border-radius:99px');
+      box.appendChild(t); box.appendChild(cnt);
+      tap(box, onTap);
+      parent.appendChild(box);
+      return { root: box, title: t, count: cnt };
+    }
+    var inlineRow = el('div', 'display:flex;gap:5px');
+    m.appendChild(inlineRow);
+    var rankedBox = compactBox(inlineRow, 'List', function () { closeMenu(); panel.inChat = false; panel.inSaved = false; togglePanel(false); });
+    var savedBox = compactBox(inlineRow, 'Saved', function () {
       closeMenu();
-      if (window.MorpheTools && window.MorpheTools.openSaved) window.MorpheTools.openSaved();
-      else toast('Saved list unavailable on this page.');
+      panel.inChat = false;
+      panel.inSaved = true;
+      togglePanel(false);
     });
-    savedRow.root.style.marginTop = '2px';
-    var div2 = el('div', 'height:1px;margin:4px 6px');
-    m.appendChild(div2);
-    var settingsRow = compactRow(m, 'Settings', function () {
+    var askAiBtn = el('div', 'margin-top:5px;min-height:40px;padding:10px 10px;border-radius:10px;text-align:center;'
+      + 'box-sizing:border-box;display:flex;align-items:center;justify-content:center;'
+      + 'font:700 13px/1 ' + FONT + ';cursor:pointer;-webkit-tap-highlight-color:transparent', '✦ Ask AI');
+    tap(askAiBtn, function () {
       closeMenu();
-      if (window.MorpheTools && window.MorpheTools.openSettings) window.MorpheTools.openSettings();
-      else toast('Settings unavailable on this page.');
+      panel.inChat = true;
+      panel.inSaved = false;
+      if (document.getElementById(PANEL)) drawPanel(true);
+      else togglePanel(true);
     });
-    ui.rows = { four: fourRow, ads: adsRow, div: div, ranked: rankedRow, saved: savedRow, div2: div2, settings: settingsRow };
+    m.appendChild(askAiBtn);
+    ui.rows = { headTitle: menuTitle, gear: gearBtn, four: fourRow, ads: adsRow, div: div, ranked: rankedBox, saved: savedBox, askAi: askAiBtn };
     document.documentElement.appendChild(f);
     document.documentElement.appendChild(m);
     if (!document.__morpheMenuOut) {
@@ -613,15 +646,26 @@ final class AmazonSortScript {
     f._bars.forEach(function (b) { b.style.background = c.accent; });
     m.style.background = c.surface;
     m.style.border = '1px solid ' + c.accent;
+    r.headTitle.style.color = c.subtle;
+    r.gear.style.color = c.subtle;
     paintCompact(r.four, c, state.four, state.four ? String(low) : null);
     paintCompact(r.ads, c, state.ads, state.ads ? String(hidden) : null);
     r.div.style.background = c.stroke;
-    paintCompact(r.ranked, c, false, store.size + ' ›');
+    [r.ranked, r.saved].forEach(function (b) {
+      b.root.style.background = c.chip;
+      b.root.style.border = '1px solid ' + c.stroke;
+      b.title.style.color = c.onSurface;
+      b.count.style.color = c.subtle;
+      b.count.style.background = c.dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.07)';
+    });
+    r.ranked.count.textContent = String(store.size);
     var savedN = (window.MorpheTools && window.MorpheTools.savedCount) ? window.MorpheTools.savedCount() : 0;
-    paintCompact(r.saved, c, false, savedN + ' ›');
-    r.div2.style.background = c.stroke;
-    var hasKey = (window.MorpheTools && window.MorpheTools.hasAiKey) ? window.MorpheTools.hasAiKey() : false;
-    paintCompact(r.settings, c, false, hasKey ? 'AI On' : 'Setup');
+    r.saved.count.textContent = String(savedN);
+    r.askAi.style.background = c.accentTint;
+    r.askAi.style.border = '1px solid ' + c.accent;
+    r.askAi.style.color = c.accent;
+    var aiEnabled = !!(window.MorpheTools && window.MorpheTools.isAiEnabled && window.MorpheTools.isAiEnabled());
+    r.askAi.style.display = aiEnabled ? 'flex' : 'none';
     if (!ui.dragging) place();
     if (menuOpen()) positionMenu();
   }
@@ -750,13 +794,12 @@ final class AmazonSortScript {
     var col = el('div', 'flex:1;min-width:0');
     col.appendChild(el('div', 'font:700 14px ' + FONT + ';display:-webkit-box;-webkit-line-clamp:2;'
       + '-webkit-box-orient:vertical;overflow:hidden', p.title));
-    if (p.price > 0) col.appendChild(el('div', 'font:14px ' + FONT + ';margin-top:2px', '₹' + fmt(Math.round(p.price))));
-    var meta = el('div', 'display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px');
+    var meta = el('div', 'display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px');
+    if (p.price > 0) meta.appendChild(el('span', 'font:700 13px ' + FONT + ';color:' + c.onSurface, '₹' + fmt(Math.round(p.price))));
     if (p.r > 0) meta.appendChild(el('span', 'font:700 12px ' + FONT + ';color:#fff;background:#2E8B57;border-radius:6px;padding:2px 6px', '★ ' + p.r.toFixed(1)));
     var ct = countText(p.n);
     if (ct || !(p.r > 0)) meta.appendChild(el('span', 'font:12px ' + FONT + ';color:' + c.subtle, ct || 'no rating shown'));
-    if (item.variants > 0) meta.appendChild(el('span', 'font:700 12px ' + FONT + ';color:' + c.accent,
-      '+' + item.variants + (item.variants === 1 ? ' colour' : ' colours')));
+    if (item.variants > 0) meta.appendChild(el('span', 'font:700 12px ' + FONT + ';color:' + c.accent, '+' + item.variants));
     col.appendChild(meta);
     a.appendChild(col);
     var saved = !!(window.MorpheTools && window.MorpheTools.isSaved && window.MorpheTools.isSaved(p.id));
@@ -773,6 +816,7 @@ final class AmazonSortScript {
         saveBtn.style.opacity = added ? '1' : '0.65';
         saveBtn.innerHTML = '';
         saveBtn.appendChild(bookmarkSvg(added ? c.accent : c.subtle, 18, added));
+        if (panel.inSaved) drawPanel(true);
       }
     });
     a.appendChild(saveBtn);
@@ -857,16 +901,36 @@ final class AmazonSortScript {
     return a;
   }
 
+  function savedList() {
+    if (!window.MorpheTools || !window.MorpheTools.getSavedJson) return [];
+    try {
+      var raw = JSON.parse(window.MorpheTools.getSavedJson() || '[]');
+      var out = raw.map(function (x) {
+        return { id: x.id, title: x.title || '', price: Number(x.price) || 0, r: Number(x.rating) || 0, n: Number(x.count) || 0, url: x.url || '', img: x.imageUrl || '' };
+      });
+      out.sort(function (a, b) {
+        if (panel.mode === 'rating') return (b.r - a.r) || (b.n - a.n);
+        if (panel.mode === 'best') return score(b) - score(a);
+        return (b.n - a.n) || (b.r - a.r);
+      });
+      return out;
+    } catch (e) { return []; }
+  }
+
   function drawPanel(force) {
     var box = document.getElementById(PANEL);
     if (!box) return;
     var sheet = box.firstChild, c = colors();
-    var list = ranked(), rows = collapse(list), all = store.size;
+    var isSaved = !!panel.inSaved;
+    var aiOn = !!(window.MorpheTools && window.MorpheTools.isAiEnabled && window.MorpheTools.isAiEnabled());
+    var list = isSaved ? savedList() : ranked();
+    var rows = isSaved ? list.map(function (p) { return { p: p, variants: 0 }; }) : collapse(list);
+    var all = isSaved ? list.length : store.size;
     var chat = panel.chat || (panel.chat = []);
     // Amazon changes the page all the time: redraw only when something shown has changed,
     // so the list keeps its scroll position.
-    var sig = [all, list.length, rows.length, panel.mode, panel.four, panel.scanning, panel.note,
-      !!panel.inChat, chat.length, c.dark].join('|');
+    var sig = [all, list.length, rows.length, panel.mode, panel.four,
+      !!panel.inChat, isSaved, aiOn, chat.length, c.dark].join('|');
     if (!force && box.getAttribute('data-sig') === sig) return;
     box.setAttribute('data-sig', sig);
     var oldBody = sheet.querySelector('[data-body]');
@@ -888,18 +952,15 @@ final class AmazonSortScript {
       header.appendChild(back);
     }
     var titles = el('div', 'padding:0 100px 4px ' + (panel.inChat ? '52px' : '20px'));
-    titles.appendChild(el('div', 'font:700 18px ' + FONT, panel.inChat ? '✦ AI Chat' : 'Ranked'));
+    titles.appendChild(el('div', 'font:700 18px ' + FONT, panel.inChat ? '✦ AI Chat' : (isSaved ? 'Saved' : 'Ranked')));
     var sub = panel.inChat ? (list.length + (list.length === 1 ? ' item' : ' items') + ' in context')
-      : subtitleText(all, list.length, rows.length);
-    if (!panel.inChat) {
-      if (panel.scanning) sub += ' · loading ' + panel.note;
-      else if (panel.note) sub += ' · ' + panel.note;
-    }
+      : (isSaved ? (all + (all === 1 ? ' saved item' : ' saved items') + ' · kept across sessions')
+        : subtitleText(all, list.length, rows.length));
     titles.appendChild(el('div', 'font:12px ' + FONT + ';color:' + c.subtle + ';margin-top:2px', sub));
     zone.appendChild(titles);
     header.appendChild(zone);
     var headerBtns = el('div', 'position:absolute;top:8px;right:6px;display:flex;align-items:center');
-    var canClear = panel.inChat ? chat.length > 0 : all > 0;
+    var canClear = panel.inChat ? chat.length > 0 : (!isSaved && all > 0);
     var trash = el('div', 'width:44px;height:48px;display:flex;align-items:center;justify-content:center;cursor:pointer'
       + (!canClear ? ';opacity:.35;pointer-events:none' : ''));
     trash.setAttribute('role', 'button');
@@ -912,7 +973,7 @@ final class AmazonSortScript {
         return;
       }
       if (!store.size) return;
-      scanSeq++; panel.scanning = false; store.clear(); panel.scanned = 0; panel.note = ''; drawPanel(true);
+      store.clear(); drawPanel(true);
       toast('Cleared. Products you scroll to from now on are collected again.');
     });
     headerBtns.appendChild(trash);
@@ -928,18 +989,20 @@ final class AmazonSortScript {
     if (!panel.inChat) {
       var segWrap = el('div', 'padding:4px 16px 8px;flex:none');
       var seg = el('div', 'display:flex;border-radius:20px;background:' + c.chip);
-      seg.appendChild(segBtn(c, 'Most rated', panel.mode === 'count', function () { panel.mode = 'count'; panel.top = true; drawPanel(); }));
-      seg.appendChild(segBtn(c, 'Top rated', panel.mode === 'rating', function () { panel.mode = 'rating'; panel.top = true; drawPanel(); }));
-      seg.appendChild(segBtn(c, 'Best rated', panel.mode === 'best', function () { panel.mode = 'best'; panel.top = true; drawPanel(); }));
+      seg.appendChild(segBtn(c, 'Ranked', !isSaved, function () { panel.inSaved = false; panel.top = true; drawPanel(true); }));
+      seg.appendChild(segBtn(c, 'Saved', isSaved, function () { panel.inSaved = true; panel.top = true; drawPanel(true); }));
       segWrap.appendChild(seg);
       sheet.appendChild(segWrap);
-      var ctl = el('div', 'padding:0 16px 10px;flex:none');
-      var moreBtn = el('div', 'box-sizing:border-box;width:100%;height:36px;padding:0 14px;display:flex;align-items:center;'
-        + 'justify-content:center;border-radius:20px;cursor:pointer;white-space:nowrap;font:700 13px ' + FONT
-        + ';background:' + c.chip + ';color:' + c.onSurface, panel.scanning ? 'Loading…' : 'Load ' + PAGE_CAP + ' pages');
-      tap(moreBtn, function () { scanMore(); });
-      ctl.appendChild(moreBtn);
-      sheet.appendChild(ctl);
+
+      var chipRow = el('div', 'display:flex;gap:6px;padding:0 16px 8px;flex:none;overflow-x:auto;-webkit-overflow-scrolling:touch');
+      [['count', 'Most rated'], ['rating', 'Top rated'], ['best', 'Best rated']].forEach(function (pair) {
+        var on = panel.mode === pair[0];
+        var ch = el('span', 'flex:none;padding:5px 10px;border-radius:14px;font:700 11px ' + FONT + ';cursor:pointer;white-space:nowrap;'
+          + 'background:' + (on ? c.accent : c.chip) + ';color:' + (on ? c.onAccent : c.onSurface), pair[1]);
+        tap(ch, function () { panel.mode = pair[0]; panel.top = true; drawPanel(true); });
+        chipRow.appendChild(ch);
+      });
+      sheet.appendChild(chipRow);
     }
 
     var body = el('div', 'flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;'
@@ -967,7 +1030,8 @@ final class AmazonSortScript {
     } else {
       if (!rows.length) {
         body.appendChild(el('div', 'padding:48px 32px;text-align:center;font:14px ' + FONT + ';color:' + c.subtle,
-          'Nothing collected yet. Scroll the results and products show up here.'));
+          isSaved ? 'No saved items yet. Tap the bookmark icon on any product to save it here.'
+            : 'Nothing collected yet. Scroll the results and products show up here.'));
       }
       rows.slice(0, 300).forEach(function (item, i) { body.appendChild(rowEl(c, item, i)); });
       if (rows.length > 300) {
@@ -978,6 +1042,8 @@ final class AmazonSortScript {
       body.scrollTop = panel.top ? 0 : keep;
       panel.top = false;
     }
+
+    if (!aiOn) return;
 
     // Thumb-Footer AI Dock (clean full-width input bar, no status/settings pill inside)
     var dock = el('div', 'flex:none;padding:8px 14px 12px;border-top:1px solid ' + c.stroke + ';background:' + c.surface);
@@ -997,7 +1063,10 @@ final class AmazonSortScript {
     inp.placeholder = panel.inChat ? 'Ask follow-up…'
       : (hasKey ? ('Ask AI about these ' + list.length + ' items…') : 'Set API key in Settings to use AI…');
     var send = el('div', 'flex:none;width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;'
-      + 'background:' + c.accent + ';color:' + c.onAccent + ';font:700 15px ' + FONT + ';cursor:pointer', '↑');
+      + 'background:' + c.accent + ';cursor:pointer');
+    send.setAttribute('role', 'button');
+    send.setAttribute('aria-label', 'Send');
+    send.appendChild(sendSvg(c.onAccent, 18));
     function sendAi(q) {
       var text = (q || inp.value || '').trim();
       if (!window.MorpheTools || !window.MorpheTools.askAi) { toast('AI bridge unavailable'); return; }
@@ -1040,19 +1109,50 @@ final class AmazonSortScript {
   }
 
   function closePanel() {
-    scanSeq++;
-    panel.scanning = false;
+    window.__morpheKb = null;
     var box = document.getElementById(PANEL);
-    if (box && box.parentNode) box.parentNode.removeChild(box);
+    if (box) {
+      if (box._vvCleanup) box._vvCleanup();
+      if (box.parentNode) box.parentNode.removeChild(box);
+    }
   }
 
-  function togglePanel() {
+  function togglePanel(startInChat) {
     if (document.getElementById(PANEL)) { closePanel(); return; }
     closeMenu();
+    panel.inChat = !!startInChat;
     var box = el('div', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647;background:rgba(0,0,0,.45)');
     box.id = PANEL;
     tap(box, closePanel);
-    var sheet = el('div', 'position:absolute;left:0;right:0;bottom:0;height:88%;display:flex;flex-direction:column;'
+    function applyVisH(visDp) {
+      if (!(visDp > 0)) return;
+      var maxH = window.innerHeight > 0 ? Math.min(visDp, window.innerHeight) : visDp;
+      box.style.top = '0px';
+      box.style.bottom = 'auto';
+      box.style.height = maxH + 'px';
+    }
+    window.__morpheKb = applyVisH;
+    var bridgeH = (window.MorpheTools && window.MorpheTools.getVisibleHeightDp)
+      ? window.MorpheTools.getVisibleHeightDp() : 0;
+    if (bridgeH > 0) {
+      applyVisH(bridgeH);
+    } else if (window.visualViewport) {
+      var syncVv = function () {
+        var vv = window.visualViewport;
+        if (!vv) return;
+        box.style.top = vv.offsetTop + 'px';
+        box.style.bottom = 'auto';
+        box.style.height = vv.height + 'px';
+      };
+      window.visualViewport.addEventListener('resize', syncVv);
+      window.visualViewport.addEventListener('scroll', syncVv);
+      box._vvCleanup = function () {
+        window.visualViewport.removeEventListener('resize', syncVv);
+        window.visualViewport.removeEventListener('scroll', syncVv);
+      };
+      syncVv();
+    }
+    var sheet = el('div', 'position:absolute;left:0;right:0;bottom:0;height:88%;max-height:100%;display:flex;flex-direction:column;'
       + 'overflow:hidden;border-radius:20px 20px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.25);'
       + 'transform:translateY(100%);transition:transform .2s ease-out');
     // Taps inside the sheet must not reach the dimmed backdrop (which closes it); links still navigate.
@@ -1066,53 +1166,6 @@ final class AmazonSortScript {
     drawPanel(true);
     void sheet.offsetHeight;
     sheet.style.transform = 'translateY(0)';
-  }
-
-  function currentPage() {
-    try { var p = parseInt(new URL(location.href).searchParams.get('page') || '1', 10); return p > 0 ? p : 1; } catch (e) { return 1; }
-  }
-
-  // Fetches the next result pages with the page's own session (same origin) and adds
-  // their products to the ranked list. Stops at the first page that has no results.
-  function scanMore() {
-    if (panel.scanning) return;
-    panel.scanning = true;
-    var myScan = ++scanSeq;
-    var done = Math.max(panel.scanned, currentPage()), target = done + PAGE_CAP;
-    var added = 0;
-    function step(page) {
-      if (myScan !== scanSeq) return;
-      if (page > target) { finish('Loaded pages up to ' + (page - 1) + '.'); return; }
-      panel.note = '(page ' + page + ')';
-      drawPanel();
-      var url;
-      try { var u = new URL(location.href); u.searchParams.set('page', String(page)); url = u.toString(); }
-      catch (e) { finish('Could not build the next page address.'); return; }
-      fetch(url, { credentials: 'include' }).then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.text();
-      }).then(function (html) {
-        if (myScan !== scanSeq) return;
-        var doc = new DOMParser().parseFromString(html.replace(/<script[\\s\\S]*?<\\/script>/gi, ''), 'text/html');
-        var found = 0;
-        Array.prototype.forEach.call(cardList(doc), function (card) {
-          if (!card.getAttribute('data-asin')) return;
-          if (card.parentElement && card.parentElement.closest('[data-component-type="s-search-result"], .s-widget')) return;
-          found++;
-          var before = store.size;
-          remember(card);
-          if (store.size > before) added++;
-        });
-        if (!found) { finish(page === done + 1 ? 'No more result pages.' : 'Loaded pages up to ' + (page - 1) + ' (no more after that).'); return; }
-        panel.scanned = page;
-        step(page + 1);
-      }).catch(function (e) {
-        if (myScan !== scanSeq) return;
-        finish('Stopped: ' + (e && e.message ? e.message : 'request failed') + '.');
-      });
-    }
-    function finish(msg) { panel.scanning = false; panel.note = msg + ' (' + added + ' new products)'; drawPanel(); refresh(); }
-    step(done + 1);
   }
 
   // Amazon's own Sort sheet is a list of links (<a id="sort/review-rank" href="...&s=review-rank">).
@@ -1175,7 +1228,7 @@ final class AmazonSortScript {
   function checkQuery() {
     var q = '';
     try { q = new URL(location.href).searchParams.get('k') || ''; } catch (e) {}
-    if (lastQuery !== null && q !== lastQuery) { store.clear(); panel.scanned = 0; panel.note = ''; }
+    if (lastQuery !== null && q !== lastQuery) { store.clear(); }
     lastQuery = q;
   }
 
@@ -1190,7 +1243,7 @@ final class AmazonSortScript {
     var sorted = arrange(cards, state.mode);
     render(cards, state.mode === 'off' ? 0 : sorted, hidden, low);
     panel.four = state.four;
-    if (document.getElementById(PANEL) && !panel.scanning) drawPanel();
+    if (document.getElementById(PANEL)) drawPanel();
     // Drop the records our own DOM moves produced so they cannot re-trigger us.
     if (observer) observer.takeRecords();
   }
@@ -1212,5 +1265,6 @@ final class AmazonSortScript {
 })();
 """.replace("__TREND_SVG__", TrendIcon.SVG_PATH)
    .replace("__TRASH_SVG__", TrashIcon.SVG_PATH)
+   .replace("__SEND_SVG__", SendIcon.SVG_PATH)
    .replace("__BOOKMARK_SVG__", BookmarkIcon.SVG_PATH);
 }

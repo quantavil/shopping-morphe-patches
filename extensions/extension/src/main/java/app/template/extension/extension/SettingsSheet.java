@@ -1,34 +1,43 @@
 package app.template.extension.extension;
 
+import static app.template.extension.extension.OverlayTheme.dp;
+import static app.template.extension.extension.OverlayTheme.round;
+import static app.template.extension.extension.OverlayTheme.text;
+import static app.template.extension.extension.OverlayTheme.toast;
+
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Dialog;
+import android.content.DialogInterface;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.CompoundButton;
 import android.widget.EditText;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.PopupMenu;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import static app.template.extension.extension.OverlayTheme.closeButton;
-import static app.template.extension.extension.OverlayTheme.dp;
-import static app.template.extension.extension.OverlayTheme.round;
-import static app.template.extension.extension.OverlayTheme.segmentChip;
-import static app.template.extension.extension.OverlayTheme.styleSegmentChip;
-import static app.template.extension.extension.OverlayTheme.text;
-import static app.template.extension.extension.OverlayTheme.toast;
-
 /**
- * Dedicated Settings bottom sheet for BYOK AI configuration (Google Gemini / OpenRouter),
- * API key management, model presets + custom model ID, and response verbosity.
+ * Clean native Settings bottom sheet: AI Assistant switch (off by default),
+ * dropdown selectors for Provider, Model (live-fetched + searchable picker),
+ * and Response Style, plus API key input and Test/Save actions.
  */
 final class SettingsSheet {
 
@@ -45,8 +54,8 @@ final class SettingsSheet {
         TextView title = text(activity, 18, true, theme.onSurface);
         title.setText("Settings");
         TextView subtitle = text(activity, 12, false, theme.subtle);
-        subtitle.setText("AI provider, API key & defaults");
-        TextView close = closeButton(activity, theme, new Runnable() {
+        subtitle.setText("AI assistant & preferences");
+        TextView close = OverlayTheme.closeButton(activity, theme, new Runnable() {
             @Override public void run() { dialog.dismiss(); }
         });
         close.setLayoutParams(new LinearLayout.LayoutParams(dp(activity, 44), dp(activity, 48)));
@@ -57,32 +66,57 @@ final class SettingsSheet {
         ScrollView scroll = new ScrollView(activity);
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(activity, 16), dp(activity, 8), dp(activity, 16), dp(activity, 20));
+        content.setPadding(dp(activity, 16), dp(activity, 8), dp(activity, 16), dp(activity, 18));
 
-        // State holders
+        final boolean[] enabled = {initial.enabled};
         final AiSettings.Provider[] prov = {initial.provider};
         final AiSettings.ResponseMode[] mode = {initial.responseMode};
         final String[] keys = {initial.geminiKey, initial.openrouterKey};
         final String[] models = {initial.geminiModel, initial.openrouterModel};
         final boolean[] showKey = {false};
+        @SuppressWarnings("unchecked")
+        final List<String>[] fetched = new List[]{
+            AiSettings.cachedModels(activity, AiSettings.Provider.GEMINI),
+            AiSettings.cachedModels(activity, AiSettings.Provider.OPENROUTER)
+        };
 
-        // 1. Provider selector
-        content.addView(sectionLabel(activity, theme, "AI Provider"));
-        LinearLayout provBar = new LinearLayout(activity);
-        provBar.setOrientation(LinearLayout.HORIZONTAL);
-        provBar.setPadding(dp(activity, 4), dp(activity, 4), dp(activity, 4), dp(activity, 4));
-        provBar.setBackground(round(dp(activity, 12), theme.chip));
-        final TextView gemBtn = segmentChip(activity, AiSettings.Provider.GEMINI.label);
-        final TextView orBtn = segmentChip(activity, AiSettings.Provider.OPENROUTER.label);
-        provBar.addView(gemBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        provBar.addView(orBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
+        // 1. AI Assistant Switch row
+        LinearLayout enableRow = new LinearLayout(activity);
+        enableRow.setOrientation(LinearLayout.HORIZONTAL);
+        enableRow.setGravity(Gravity.CENTER_VERTICAL);
+        enableRow.setBackground(round(dp(activity, 12), theme.chip));
+        enableRow.setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 12), dp(activity, 12));
+
+        LinearLayout enableLabels = new LinearLayout(activity);
+        enableLabels.setOrientation(LinearLayout.VERTICAL);
+        TextView enableTitle = text(activity, 14, true, theme.onSurface);
+        enableTitle.setText("AI Assistant");
+        TextView enableSub = text(activity, 11, false, theme.subtle);
+        enableSub.setText("Show Ask AI & product verdict");
+        enableLabels.addView(enableTitle);
+        enableLabels.addView(enableSub);
+        enableRow.addView(enableLabels, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        final Switch aiSwitch = new Switch(activity);
+        aiSwitch.setChecked(enabled[0]);
+        aiSwitch.setThumbTintList(ColorStateList.valueOf(enabled[0] ? theme.accent : theme.subtle));
+        aiSwitch.setTrackTintList(ColorStateList.valueOf((theme.accent & 0x00FFFFFF) | 0x44000000));
+        enableRow.addView(aiSwitch);
+        LinearLayout.LayoutParams erLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        barLp.bottomMargin = dp(activity, 14);
-        content.addView(provBar, barLp);
+        erLp.bottomMargin = dp(activity, 12);
+        content.addView(enableRow, erLp);
 
-        // 2. API Key input + Show/Hide
-        content.addView(sectionLabel(activity, theme, "API Key (stored locally on device)"));
+        // 2. AI Configuration Group (shown when Switch is ON)
+        final LinearLayout aiGroup = new LinearLayout(activity);
+        aiGroup.setOrientation(LinearLayout.VERTICAL);
+
+        // 2a. Provider dropdown row
+        final TextView provValue = dropdownPill(activity, theme);
+        aiGroup.addView(settingRow(activity, theme, "AI Provider", provValue), rowSpacing(activity, 10));
+
+        // 2b. API Key row
+        aiGroup.addView(sectionLabel(activity, theme, "API Key (stored locally)"));
         LinearLayout keyRow = new LinearLayout(activity);
         keyRow.setOrientation(LinearLayout.HORIZONTAL);
         keyRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -102,147 +136,93 @@ final class SettingsSheet {
         toggleVis.setText("Show");
         toggleVis.setPadding(dp(activity, 10), dp(activity, 8), dp(activity, 10), dp(activity, 8));
         keyRow.addView(toggleVis);
-        LinearLayout.LayoutParams keyLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        keyLp.bottomMargin = dp(activity, 14);
-        content.addView(keyRow, keyLp);
+        aiGroup.addView(keyRow, rowSpacing(activity, 12));
 
-        // 3. Model header + Fetch Models button + live-filtered fetched chips + input
-        LinearLayout modelHead = new LinearLayout(activity);
-        modelHead.setOrientation(LinearLayout.HORIZONTAL);
-        modelHead.setGravity(Gravity.CENTER_VERTICAL);
-        modelHead.addView(sectionLabel(activity, theme, "Model"),
-            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        final TextView fetchBtn = text(activity, 12, true, theme.accent);
-        fetchBtn.setText("↻ Fetch Models");
-        fetchBtn.setPadding(dp(activity, 8), 0, dp(activity, 2), dp(activity, 6));
-        modelHead.addView(fetchBtn);
-        content.addView(modelHead);
+        // 2c. Model dropdown + Fetch button
+        aiGroup.addView(sectionLabel(activity, theme, "Model"));
+        LinearLayout modelRow = new LinearLayout(activity);
+        modelRow.setOrientation(LinearLayout.HORIZONTAL);
+        modelRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        HorizontalScrollView presetScroll = new HorizontalScrollView(activity);
-        presetScroll.setHorizontalScrollBarEnabled(false);
-        final LinearLayout presetRow = new LinearLayout(activity);
-        presetRow.setOrientation(LinearLayout.HORIZONTAL);
-        presetScroll.addView(presetRow);
-        LinearLayout.LayoutParams psLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        psLp.bottomMargin = dp(activity, 8);
-        content.addView(presetScroll, psLp);
+        final TextView modelPicker = dropdownPill(activity, theme);
+        modelPicker.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        modelPicker.setPadding(dp(activity, 12), dp(activity, 11), dp(activity, 12), dp(activity, 11));
+        modelRow.addView(modelPicker, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        final EditText modelInput = new EditText(activity);
-        modelInput.setBackground(round(dp(activity, 10), theme.chip));
-        modelInput.setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10));
-        modelInput.setTextColor(theme.onSurface);
-        modelInput.setHintTextColor(theme.subtle);
-        modelInput.setHint("Fetch models or enter model ID");
-        modelInput.setTextSize(13);
-        modelInput.setSingleLine(true);
-        LinearLayout.LayoutParams modLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        modLp.bottomMargin = dp(activity, 14);
-        content.addView(modelInput, modLp);
+        final TextView fetchBtn = text(activity, 12, true, theme.onAccent);
+        fetchBtn.setText("↻ Fetch");
+        fetchBtn.setGravity(Gravity.CENTER);
+        fetchBtn.setBackground(round(dp(activity, 10), theme.accent));
+        fetchBtn.setPadding(dp(activity, 14), dp(activity, 11), dp(activity, 14), dp(activity, 11));
+        LinearLayout.LayoutParams fbLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        fbLp.leftMargin = dp(activity, 8);
+        modelRow.addView(fetchBtn, fbLp);
+        aiGroup.addView(modelRow, rowSpacing(activity, 12));
 
-        // 4. Response Mode
-        content.addView(sectionLabel(activity, theme, "Response Style"));
-        LinearLayout modeBar = new LinearLayout(activity);
-        modeBar.setOrientation(LinearLayout.HORIZONTAL);
-        modeBar.setPadding(dp(activity, 4), dp(activity, 4), dp(activity, 4), dp(activity, 4));
-        modeBar.setBackground(round(dp(activity, 12), theme.chip));
-        final TextView conciseBtn = segmentChip(activity, AiSettings.ResponseMode.CONCISE.label);
-        final TextView detailBtn = segmentChip(activity, AiSettings.ResponseMode.DETAILED.label);
-        modeBar.addView(conciseBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        modeBar.addView(detailBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout.LayoutParams mbLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mbLp.bottomMargin = dp(activity, 12);
-        content.addView(modeBar, mbLp);
+        // 2d. Response Style dropdown row
+        final TextView styleValue = dropdownPill(activity, theme);
+        aiGroup.addView(settingRow(activity, theme, "Response Style", styleValue), rowSpacing(activity, 10));
 
         // Status banner
         final TextView status = text(activity, 12, false, theme.subtle);
+        status.setPadding(dp(activity, 2), dp(activity, 2), dp(activity, 2), dp(activity, 8));
         status.setVisibility(View.GONE);
-        status.setPadding(dp(activity, 4), dp(activity, 2), dp(activity, 4), dp(activity, 10));
-        content.addView(status);
+        aiGroup.addView(status);
 
-        // 5. Action buttons: Test Key + Save Settings
+        content.addView(aiGroup);
+
+        // 3. Action buttons: Test Key (when AI enabled) + Save
         LinearLayout actions = new LinearLayout(activity);
         actions.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        actLp.topMargin = dp(activity, 4);
+
         final TextView testBtn = text(activity, 13, true, theme.onSurface);
         testBtn.setText("Test Key");
         testBtn.setGravity(Gravity.CENTER);
-        testBtn.setBackground(round(dp(activity, 12), theme.chip));
-        testBtn.setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 12));
+        testBtn.setBackground(round(dp(activity, 10), theme.chip));
+        testBtn.setPadding(dp(activity, 12), dp(activity, 12), dp(activity, 12), dp(activity, 12));
         LinearLayout.LayoutParams tbLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tbLp.rightMargin = dp(activity, 8);
         actions.addView(testBtn, tbLp);
 
         final TextView saveBtn = text(activity, 13, true, theme.onAccent);
-        saveBtn.setText("Save Settings");
+        saveBtn.setText("Save");
         saveBtn.setGravity(Gravity.CENTER);
-        saveBtn.setBackground(round(dp(activity, 12), theme.accent));
-        saveBtn.setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 12));
-        actions.addView(saveBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f));
-        content.addView(actions);
+        saveBtn.setBackground(round(dp(activity, 10), theme.accent));
+        saveBtn.setPadding(dp(activity, 12), dp(activity, 12), dp(activity, 12), dp(activity, 12));
+        actions.addView(saveBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        content.addView(actions, actLp);
 
         scroll.addView(content);
-        sheet.addView(scroll, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        sheet.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        @SuppressWarnings("unchecked")
-        final List<String>[] fetched = new List[]{
-            AiSettings.cachedModels(activity, AiSettings.Provider.GEMINI),
-            AiSettings.cachedModels(activity, AiSettings.Provider.OPENROUTER)
-        };
-        final boolean[] programmaticModelSet = {false};
-
-        final Runnable[] renderChips = new Runnable[1];
-        renderChips[0] = new Runnable() {
+        final AiSettings.Provider[] lastProv = {null};
+        final Runnable syncUi = new Runnable() {
             @Override public void run() {
-                presetRow.removeAllViews();
+                aiGroup.setVisibility(enabled[0] ? View.VISIBLE : View.GONE);
+                testBtn.setVisibility(enabled[0] ? View.VISIBLE : View.GONE);
+                aiSwitch.setThumbTintList(ColorStateList.valueOf(enabled[0] ? theme.accent : theme.subtle));
+
                 int idx = prov[0] == AiSettings.Provider.OPENROUTER ? 1 : 0;
-                List<String> list = fetched[idx];
-                if (list.isEmpty()) {
-                    TextView emptyChip = text(activity, 11, false, theme.subtle);
-                    emptyChip.setText(prov[0] == AiSettings.Provider.OPENROUTER
-                        ? "Tap ↻ Fetch Models to load OpenRouter models"
-                        : "Enter Gemini key & tap ↻ Fetch Models");
-                    emptyChip.setPadding(dp(activity, 4), dp(activity, 4), dp(activity, 4), dp(activity, 4));
-                    presetRow.addView(emptyChip);
-                    return;
+                provValue.setText(prov[0].label + "  ▾");
+                styleValue.setText(mode[0].label + "  ▾");
+                if (lastProv[0] != prov[0]) {
+                    lastProv[0] = prov[0];
+                    keyInput.setHint(idx == 1 ? "sk-or-v1-..." : "AIza...");
+                    keyInput.setText(keys[idx]);
+                    keyInput.setSelection(keyInput.getText().length());
                 }
-                String currentModel = modelInput.getText().toString().trim();
-                String filter = currentModel.toLowerCase(Locale.ROOT);
-                boolean exactMatch = list.contains(currentModel);
-                int shown = 0;
-                for (final String m : list) {
-                    if (!exactMatch && !filter.isEmpty() && !m.toLowerCase(Locale.ROOT).contains(filter)) {
-                        continue;
-                    }
-                    if (shown >= 30) break;
-                    shown++;
-                    boolean on = m.equals(currentModel);
-                    TextView chip = text(activity, 11, true, on ? theme.onAccent : theme.onSurface);
-                    chip.setText(m);
-                    chip.setSingleLine(true);
-                    chip.setEllipsize(TextUtils.TruncateAt.END);
-                    chip.setBackground(round(dp(activity, 14), on ? theme.accent : theme.chip));
-                    chip.setPadding(dp(activity, 10), dp(activity, 6), dp(activity, 10), dp(activity, 6));
-                    LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    clp.rightMargin = dp(activity, 6);
-                    chip.setOnClickListener(new View.OnClickListener() {
-                        @Override public void onClick(View v) {
-                            int pIdx = prov[0] == AiSettings.Provider.OPENROUTER ? 1 : 0;
-                            models[pIdx] = m;
-                            programmaticModelSet[0] = true;
-                            modelInput.setText(m);
-                            modelInput.setSelection(m.length());
-                            programmaticModelSet[0] = false;
-                            presetRow.post(new Runnable() {
-                                @Override public void run() { renderChips[0].run(); }
-                            });
-                        }
-                    });
-                    presetRow.addView(chip, clp);
+
+                String activeModel = models[idx];
+                if (activeModel.isEmpty()) {
+                    modelPicker.setText(fetched[idx].isEmpty() ? "Tap ↻ Fetch or select  ▾" : "Select model (" + fetched[idx].size() + ")  ▾");
+                    modelPicker.setTextColor(theme.subtle);
+                } else {
+                    modelPicker.setText(activeModel + "  ▾");
+                    modelPicker.setTextColor(theme.onSurface);
                 }
             }
         };
@@ -251,99 +231,102 @@ final class SettingsSheet {
             @Override public void run() {
                 final AiSettings.Provider p = prov[0];
                 final int idx = p == AiSettings.Provider.OPENROUTER ? 1 : 0;
-                String key = keyInput.getText().toString().trim();
+                String currentKey = keyInput.getText().toString().trim();
+                keys[idx] = currentKey;
+                if (p == AiSettings.Provider.GEMINI && currentKey.isEmpty()) {
+                    status.setText("Enter your Gemini API key first, then tap ↻ Fetch.");
+                    status.setTextColor(0xFFD93025);
+                    status.setVisibility(View.VISIBLE);
+                    return;
+                }
                 fetchBtn.setEnabled(false);
-                fetchBtn.setText("Fetching…");
-                AiClient.fetchModels(p, key, new AiClient.ModelsCallback() {
+                fetchBtn.setText("…");
+                status.setText("Fetching models from " + p.label + "...");
+                status.setTextColor(theme.subtle);
+                status.setVisibility(View.VISIBLE);
+                AiClient.fetchModels(p, currentKey, new AiClient.ModelsCallback() {
                     @Override public void onResult(List<String> list, String error) {
                         fetchBtn.setEnabled(true);
-                        fetchBtn.setText("↻ Fetch Models");
+                        fetchBtn.setText("↻ Fetch");
                         if (error != null) {
                             status.setText("✗ " + error);
                             status.setTextColor(0xFFD93025);
-                            status.setVisibility(View.VISIBLE);
                             return;
                         }
                         fetched[idx] = list;
                         AiSettings.saveCachedModels(activity, p, list);
                         if (models[idx].isEmpty() && !list.isEmpty()) {
                             models[idx] = list.get(0);
-                            if (prov[0] == p) {
-                                programmaticModelSet[0] = true;
-                                modelInput.setText(models[idx]);
-                                modelInput.setSelection(models[idx].length());
-                                programmaticModelSet[0] = false;
-                            }
                         }
-                        if (prov[0] == p) renderChips[0].run();
                         status.setText("✓ Loaded " + list.size() + " models");
                         status.setTextColor(0xFF188038);
-                        status.setVisibility(View.VISIBLE);
+                        if (prov[0] == p) syncUi.run();
                     }
                 });
             }
         };
 
+        aiSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                enabled[0] = isChecked;
+                syncUi.run();
+            }
+        });
+        enableRow.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { aiSwitch.toggle(); }
+        });
+
+        provValue.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                PopupMenu pm = new PopupMenu(activity, provValue);
+                pm.getMenu().add(0, 0, 0, AiSettings.Provider.GEMINI.label);
+                pm.getMenu().add(0, 1, 1, AiSettings.Provider.OPENROUTER.label);
+                pm.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+                    @Override public boolean onMenuItemClick(MenuItem item) {
+                        int oldIdx = prov[0] == AiSettings.Provider.OPENROUTER ? 1 : 0;
+                        keys[oldIdx] = keyInput.getText().toString().trim();
+                        prov[0] = item.getItemId() == 1 ? AiSettings.Provider.OPENROUTER : AiSettings.Provider.GEMINI;
+                        status.setVisibility(View.GONE);
+                        syncUi.run();
+                        if (prov[0] == AiSettings.Provider.OPENROUTER && fetched[1].isEmpty()) {
+                            triggerFetch.run();
+                        }
+                        return true;
+                    }
+                });
+                pm.show();
+            }
+        });
+
+        styleValue.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                PopupMenu pm = new PopupMenu(activity, styleValue);
+                pm.getMenu().add(0, 0, 0, AiSettings.ResponseMode.CONCISE.label);
+                pm.getMenu().add(0, 1, 1, AiSettings.ResponseMode.DETAILED.label);
+                pm.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+                    @Override public boolean onMenuItemClick(MenuItem item) {
+                        mode[0] = item.getItemId() == 1 ? AiSettings.ResponseMode.DETAILED : AiSettings.ResponseMode.CONCISE;
+                        syncUi.run();
+                        return true;
+                    }
+                });
+                pm.show();
+            }
+        });
+
         fetchBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { triggerFetch.run(); }
         });
 
-        modelInput.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
-            @Override public void afterTextChanged(Editable s) {
-                if (!programmaticModelSet[0]) renderChips[0].run();
-            }
-        });
-
-        final Runnable[] syncUi = new Runnable[1];
-        syncUi[0] = new Runnable() {
-            @Override public void run() {
-                boolean isOr = prov[0] == AiSettings.Provider.OPENROUTER;
-                styleSegmentChip(activity, gemBtn, theme, !isOr);
-                styleSegmentChip(activity, orBtn, theme, isOr);
-                styleSegmentChip(activity, conciseBtn, theme, mode[0] == AiSettings.ResponseMode.CONCISE);
-                styleSegmentChip(activity, detailBtn, theme, mode[0] == AiSettings.ResponseMode.DETAILED);
-
-                keyInput.setHint(isOr ? "sk-or-v1-..." : "AIza...");
-                keyInput.setText(keys[isOr ? 1 : 0]);
-                keyInput.setSelection(keyInput.getText().length());
-                programmaticModelSet[0] = true;
-                modelInput.setText(models[isOr ? 1 : 0]);
-                modelInput.setSelection(modelInput.getText().length());
-                programmaticModelSet[0] = false;
-                renderChips[0].run();
-                if (isOr && fetched[1].isEmpty()) {
-                    triggerFetch.run();
-                }
-            }
-        };
-
-        View.OnClickListener switchProv = new View.OnClickListener() {
+        modelPicker.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                int oldIdx = prov[0] == AiSettings.Provider.OPENROUTER ? 1 : 0;
-                keys[oldIdx] = keyInput.getText().toString().trim();
-                models[oldIdx] = modelInput.getText().toString().trim();
-                prov[0] = v == orBtn ? AiSettings.Provider.OPENROUTER : AiSettings.Provider.GEMINI;
-                status.setVisibility(View.GONE);
-                syncUi[0].run();
-            }
-        };
-        gemBtn.setOnClickListener(switchProv);
-        orBtn.setOnClickListener(switchProv);
-
-        conciseBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                mode[0] = AiSettings.ResponseMode.CONCISE;
-                styleSegmentChip(activity, conciseBtn, theme, true);
-                styleSegmentChip(activity, detailBtn, theme, false);
-            }
-        });
-        detailBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                mode[0] = AiSettings.ResponseMode.DETAILED;
-                styleSegmentChip(activity, conciseBtn, theme, false);
-                styleSegmentChip(activity, detailBtn, theme, true);
+                final int idx = prov[0] == AiSettings.Provider.OPENROUTER ? 1 : 0;
+                showModelPickerDialog(activity, prov[0], fetched[idx], new ModelPicked() {
+                    @Override public void onPicked(String modelId) {
+                        models[idx] = modelId;
+                        syncUi.run();
+                    }
+                });
             }
         });
 
@@ -361,7 +344,7 @@ final class SettingsSheet {
 
         testBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                AiSettings.Config cfg = buildConfig(prov[0], keys, models, keyInput, modelInput, mode[0]);
+                AiSettings.Config cfg = buildConfig(prov[0], keys, models, keyInput, mode[0], enabled[0]);
                 if (!cfg.hasApiKeyOnly()) {
                     status.setText("Enter an API key first.");
                     status.setTextColor(0xFFD93025);
@@ -393,26 +376,128 @@ final class SettingsSheet {
 
         saveBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                AiSettings.Config cfg = buildConfig(prov[0], keys, models, keyInput, modelInput, mode[0]);
+                AiSettings.Config cfg = buildConfig(prov[0], keys, models, keyInput, mode[0], enabled[0]);
                 AiSettings.save(activity, cfg);
-                toast(activity, cfg.hasKey() ? "Saved " + cfg.activeModel() : "Settings saved");
+                toast(activity, cfg.enabled
+                    ? (cfg.hasKey() ? "AI enabled · " + cfg.activeModel() : "AI enabled")
+                    : "AI disabled");
                 dialog.dismiss();
                 if (onSaved != null) onSaved.run();
             }
         });
 
-        syncUi[0].run();
+        syncUi.run();
         dialog.setContentView(sheet);
         OverlayTheme.showBottomSheetWindow(activity, dialog, 0f, true);
     }
 
+    private interface ModelPicked {
+        void onPicked(String modelId);
+    }
+
+    private static void showModelPickerDialog(final Activity activity, AiSettings.Provider prov,
+                                              final List<String> allModels,
+                                              final ModelPicked callback) {
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 8));
+
+        final EditText search = new EditText(activity);
+        search.setHint("Filter models or enter custom ID…");
+        search.setSingleLine(true);
+        search.setTextSize(14);
+        box.addView(search);
+
+        final List<String> filtered = new ArrayList<>();
+        final ArrayAdapter<String> adapter = new ArrayAdapter<>(
+            activity, android.R.layout.simple_list_item_1, filtered);
+        ListView lv = new ListView(activity);
+        lv.setAdapter(adapter);
+        LinearLayout.LayoutParams lvLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 280));
+        lvLp.topMargin = dp(activity, 8);
+        box.addView(lv, lvLp);
+
+        final Runnable refilter = new Runnable() {
+            @Override public void run() {
+                String q = search.getText().toString().trim().toLowerCase(Locale.US);
+                filtered.clear();
+                for (String m : allModels) {
+                    if (q.isEmpty() || m.toLowerCase(Locale.US).contains(q)) {
+                        filtered.add(m);
+                    }
+                }
+                if (filtered.isEmpty() && !q.isEmpty()) {
+                    filtered.add("Use custom: " + search.getText().toString().trim());
+                }
+                adapter.notifyDataSetChanged();
+            }
+        };
+        refilter.run();
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) { refilter.run(); }
+        });
+
+        final AlertDialog dlg = new AlertDialog.Builder(activity)
+            .setTitle(prov.label + " Models")
+            .setView(box)
+            .setPositiveButton("Use typed", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int which) {
+                    String typed = search.getText().toString().trim();
+                    if (!typed.isEmpty()) callback.onPicked(typed);
+                }
+            })
+            .setNegativeButton("Cancel", null)
+            .create();
+
+        lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(AdapterView<?> parent, View view, int pos, long id) {
+                String pick = filtered.get(pos);
+                if (pick.startsWith("Use custom: ")) pick = pick.substring("Use custom: ".length());
+                callback.onPicked(pick);
+                dlg.dismiss();
+            }
+        });
+        dlg.show();
+    }
+
     private static AiSettings.Config buildConfig(AiSettings.Provider prov, String[] keys, String[] models,
-                                                 EditText keyInput, EditText modelInput,
-                                                 AiSettings.ResponseMode mode) {
+                                                 EditText keyInput, AiSettings.ResponseMode mode, boolean enabled) {
         int idx = prov == AiSettings.Provider.OPENROUTER ? 1 : 0;
         keys[idx] = keyInput.getText().toString().trim();
-        models[idx] = modelInput.getText().toString().trim();
-        return new AiSettings.Config(prov, keys[0], keys[1], models[0], models[1], mode);
+        return new AiSettings.Config(prov, keys[0], keys[1], models[0], models[1], mode, enabled);
+    }
+
+    private static LinearLayout settingRow(Activity activity, OverlayTheme theme, String label, View control) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(activity, 2), dp(activity, 2), dp(activity, 2), dp(activity, 2));
+        TextView lbl = text(activity, 13, true, theme.onSurface);
+        lbl.setText(label);
+        row.addView(lbl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(control);
+        return row;
+    }
+
+    private static TextView dropdownPill(Activity activity, OverlayTheme theme) {
+        TextView tv = text(activity, 12, true, theme.onSurface);
+        tv.setSingleLine(true);
+        tv.setEllipsize(TextUtils.TruncateAt.END);
+        GradientDrawable bg = round(dp(activity, 10), theme.chip);
+        bg.setStroke(Math.max(1, dp(activity, 1)), theme.stroke);
+        tv.setBackground(bg);
+        tv.setPadding(dp(activity, 12), dp(activity, 9), dp(activity, 12), dp(activity, 9));
+        return tv;
+    }
+
+    private static LinearLayout.LayoutParams rowSpacing(Activity activity, int bottomDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(activity, bottomDp);
+        return lp;
     }
 
     private static TextView sectionLabel(Activity activity, OverlayTheme theme, String label) {

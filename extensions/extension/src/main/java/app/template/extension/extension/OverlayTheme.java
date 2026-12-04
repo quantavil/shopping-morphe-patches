@@ -208,22 +208,52 @@ final class OverlayTheme {
         return dialog;
     }
 
-    static void showBottomSheetWindow(android.app.Activity activity, android.app.Dialog dialog,
+    static void showBottomSheetWindow(final android.app.Activity activity, android.app.Dialog dialog,
                                       float heightFraction, boolean adjustableInput) {
         dialog.show();
-        android.view.Window w = dialog.getWindow();
+        final android.view.Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
             w.setGravity(android.view.Gravity.BOTTOM);
             w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             w.setDimAmount(0.45f);
-            if (adjustableInput) {
-                w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            }
             int height = heightFraction > 0
                 ? Math.round(activity.getResources().getDisplayMetrics().heightPixels * heightFraction)
                 : android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
             w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, height);
+            if (adjustableInput) {
+                w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+                if (heightFraction > 0f) {
+                    final android.view.View content = w.findViewById(android.R.id.content);
+                    final android.view.View actDecor = activity.getWindow() != null
+                        ? activity.getWindow().getDecorView() : null;
+                    if (content != null && actDecor != null) {
+                        final android.view.ViewTreeObserver.OnGlobalLayoutListener kbListener =
+                            new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+                                @Override public void onGlobalLayout() {
+                                    android.graphics.Rect visible = new android.graphics.Rect();
+                                    actDecor.getWindowVisibleDisplayFrame(visible);
+                                    int[] loc = new int[2];
+                                    content.getLocationOnScreen(loc);
+                                    int unpaddedBottom = loc[1] + content.getHeight() - content.getPaddingBottom();
+                                    int overlap = Math.max(0, unpaddedBottom - visible.bottom);
+                                    int screenH = actDecor.getHeight();
+                                    if (screenH > 0 && visible.height() > screenH * 0.85f) overlap = 0;
+                                    if (content.getPaddingBottom() != overlap) {
+                                        content.setPadding(content.getPaddingLeft(), content.getPaddingTop(),
+                                            content.getPaddingRight(), overlap);
+                                    }
+                                }
+                            };
+                        content.getViewTreeObserver().addOnGlobalLayoutListener(kbListener);
+                        dialog.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+                            @Override public void onDismiss(android.content.DialogInterface d) {
+                                content.getViewTreeObserver().removeOnGlobalLayoutListener(kbListener);
+                            }
+                        });
+                    }
+                }
+            }
         }
     }
 
