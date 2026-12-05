@@ -1,13 +1,36 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "patches": [
     {
       "name": "Block analytics and tracking",
-      "description": "Stops the Firebase Analytics, Crashlytics, Performance, AppsFlyer and Facebook App Events SDKs from collecting or sending anything: usage events, crash reports, advertising-ID reads and install attribution, and switches off the Google ad SDK that serves display ads. Shopping, login, payments, push notifications and the stores' own sponsored listings are not touched.",
+      "description": "Removes ad-ID, AdServices and install-referrer permissions, disables AdMob start-up and measurement components, and turns Firebase Analytics, Crashlytics, Performance, AppsFlyer, Facebook App Events, and Amazon APS/Nexus metrics into no-ops. Shopping, login, payments, push notifications and the stores' own sponsored listings are not touched.",
       "default": false,
       "category": null,
       "compatiblePackages": [
+        {
+          "packageName": "in.amazon.mShop.android.shopping",
+          "name": "Amazon India",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#FF9900",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "32.20.2.300",
+              "versionCodes": {
+                "ARM64_V8A": 1243262206,
+                "ARMEABI_V7A": 1243262206,
+                "X86_64": 1243262206,
+                "X86": 1243262206
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        },
         {
           "packageName": "com.flipkart.android",
           "name": "Flipkart",

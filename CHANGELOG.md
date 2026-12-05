@@ -1,3 +1,9 @@
+## [1.7.1](https://github.com/quantavil/shopping-morphe-patches/compare/v1.7.0...v1.7.1) (2026-12-05)
+
+### 🐛 Bug Fixes
+
+* add Amazon India to Block analytics and expand ad/tracking coverage ([64f6cf9](https://github.com/quantavil/shopping-morphe-patches/commit/64f6cf9f93b21a58bd664bc3257b325bda93dcf3))
+
 ## [1.7.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.6.0...v1.7.0) (2026-12-05)
 
 ### ✨ New Features
