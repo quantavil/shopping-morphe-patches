@@ -1,3 +1,9 @@
+## [1.7.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.6.0...v1.7.0) (2026-12-05)
+
+### ✨ New Features
+
+* make adding "Morphe" to app name optional in Install alongside original ([cdce366](https://github.com/quantavil/shopping-morphe-patches/commit/cdce3668bea42b28033a17d8c45651656c1aa6b4))
+
 ## [1.6.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.5.1...v1.6.0) (2026-12-05)
 
 ### ✨ New Features

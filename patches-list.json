@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "patches": [
     {
       "name": "Block analytics and tracking",
@@ -270,10 +270,19 @@
         {
           "key": "appName",
           "title": "App name",
-          "description": "Name shown under the launcher icon. \"Default\" adds \" Morphe\" to the original name.",
+          "description": "Name shown under the launcher icon. \"Default\" keeps the original name (or adds \" Morphe\" if \"Add \\\"Morphe\\\" to app name\" is enabled).",
           "required": true,
           "type": "java.lang.String (Kotlin reflection is not available)",
           "default": "Default",
+          "values": null
+        },
+        {
+          "key": "addMorpheToName",
+          "title": "Add \"Morphe\" to app name",
+          "description": "Appends \" Morphe\" to the launcher name when App name is \"Default\" so the sideloaded icon is easy to tell apart from the original.",
+          "required": false,
+          "type": "boolean (Kotlin reflection is not available)",
+          "default": true,
           "values": null
         }
       ]
