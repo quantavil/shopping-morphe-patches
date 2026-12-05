@@ -9,6 +9,7 @@ import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patcher.patch.resourceFile
 import app.morphe.patcher.patch.Option
+import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.stringOption
 import app.template.patches.shared.Constants.AMAZON_IN_COMPATIBILITY
 import app.template.patches.shared.Constants.FLIPKART_COMPATIBILITY
@@ -35,6 +36,7 @@ private val APP_NAMES = mapOf(
 
 private lateinit var suffixOption: Option<String>
 private lateinit var appNameOption: Option<String>
+private lateinit var addMorpheToNameOption: Option<Boolean>
 
 /** Authorities renamed by the manifest step (old -> new), used by the bytecode step. */
 private val renamedAuthorities = LinkedHashMap<String, String>()
@@ -88,8 +90,12 @@ private val renameManifestPatch = patch {
         renamedAuthorities.clear()
         val original = packageMetadata.packageName
         val newPackage = "$original.${suffixOption.value!!}"
-        val label = appNameOption.value!!.takeIf { it != "Default" }
-            ?: "${APP_NAMES[original] ?: original.substringAfterLast('.')} Morphe"
+        val baseName = APP_NAMES[original] ?: original.substringAfterLast('.')
+        val label = when {
+            appNameOption.value!! != "Default" -> appNameOption.value!!
+            addMorpheToNameOption.value == true -> "$baseName Morphe"
+            else -> null
+        }
 
         val renamedPermissions = LinkedHashMap<String, String>()
         val authorityStrings = mutableSetOf<String>()
@@ -154,11 +160,13 @@ private val renameManifestPatch = patch {
                 )
             }
 
-            // Launcher label: the application and every launcher entry point.
-            doc.getElementsByTagName("application").elements().firstOrNull()?.setAndroidAttr("label", label)
-            for (tag in listOf("activity", "activity-alias")) {
-                for (element in doc.getElementsByTagName(tag).elements()) {
-                    if (isLauncherEntry(element)) element.setAndroidAttr("label", label)
+            if (label != null) {
+                // Launcher label: the application and every launcher entry point.
+                doc.getElementsByTagName("application").elements().firstOrNull()?.setAndroidAttr("label", label)
+                for (tag in listOf("activity", "activity-alias")) {
+                    for (element in doc.getElementsByTagName(tag).elements()) {
+                        if (isLauncherEntry(element)) element.setAndroidAttr("label", label)
+                    }
                 }
             }
         }
@@ -280,8 +288,17 @@ val installAlongsidePatch = patch(
         key = "appName",
         default = "Default",
         title = "App name",
-        description = "Name shown under the launcher icon. \"Default\" adds \" Morphe\" to the original name.",
+        description = "Name shown under the launcher icon. \"Default\" keeps the original name " +
+            "(or adds \" Morphe\" if \"Add \\\"Morphe\\\" to app name\" is enabled).",
         required = true,
+    )
+
+    addMorpheToNameOption = booleanOption(
+        key = "addMorpheToName",
+        default = true,
+        title = "Add \"Morphe\" to app name",
+        description = "Appends \" Morphe\" to the launcher name when App name is \"Default\" so " +
+            "the sideloaded icon is easy to tell apart from the original.",
     )
 
     // Resource step first: it fills renamedAuthorities.
