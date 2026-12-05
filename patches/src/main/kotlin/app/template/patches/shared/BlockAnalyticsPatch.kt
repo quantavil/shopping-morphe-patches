@@ -5,9 +5,7 @@ import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
-import app.template.patches.shared.Constants.FLIPKART_COMPATIBILITY
-import app.template.patches.shared.Constants.MEESHO_COMPATIBILITY
-import app.template.patches.shared.Constants.MYNTRA_COMPATIBILITY
+import app.template.patches.shared.Constants.ALL_BLOCKING_COMPATIBILITY
 import org.w3c.dom.Element
 import java.util.logging.Logger
 
@@ -55,6 +53,32 @@ private val MANIFEST_FLAGS: Map<String, String> = mapOf(
     "com.facebook.sdk.AdvertiserIDCollectionEnabled" to "false",
 )
 
+/**
+ * Permissions that only exist to feed advertising and attribution. Without them the advertising
+ * ID reads as all zeros, so nothing can be tied back to the device.
+ */
+private val AD_PERMISSIONS = setOf(
+    "com.google.android.gms.permission.AD_ID",
+    "android.permission.ACCESS_ADSERVICES_AD_ID",
+    "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
+    "android.permission.ACCESS_ADSERVICES_CUSTOM_AUDIENCE",
+    "android.permission.ACCESS_ADSERVICES_TOPICS",
+)
+
+/**
+ * Components that exist only to display ads or to upload measurement data. A component the app
+ * does not declare is skipped. Providers are removed (so nothing starts at launch); services and
+ * receivers are disabled rather than removed so a stray reference cannot crash the app.
+ */
+private val AD_PROVIDERS = setOf("com.google.android.gms.ads.MobileAdsInitProvider")
+private val TELEMETRY_COMPONENT_PREFIXES = listOf(
+    "com.google.android.gms.measurement.",
+    "com.google.android.gms.ads.AdService",
+    "com.google.android.gms.ads.NotificationHandlerActivity",
+    "com.appsflyer.SingleInstallBroadcastReceiver",
+    "com.appsflyer.MultipleInstallBroadcastReceiver",
+)
+
 private fun Element.androidAttr(name: String): String =
     getAttributeNS(ANDROID_NS, name).ifEmpty { getAttribute("android:$name") }
 
@@ -76,15 +100,40 @@ val blockAnalyticsPatch = patch(
     name = "Block analytics and tracking",
     description = "Stops the Firebase Analytics, Crashlytics, Performance, AppsFlyer and Facebook " +
         "App Events SDKs from collecting or sending anything: usage events, crash reports, " +
-        "advertising-ID reads and install attribution. Shopping, login, payments and push " +
-        "notifications are not touched.",
+        "advertising-ID reads and install attribution, and switches off the Google ad SDK that " +
+        "serves display ads. Shopping, login, payments, push notifications and the stores' own " +
+        "sponsored listings are not touched.",
     default = false,
 ) {
-    compatibleWith(FLIPKART_COMPATIBILITY, MYNTRA_COMPATIBILITY, MEESHO_COMPATIBILITY)
+    compatibleWith(*ALL_BLOCKING_COMPATIBILITY)
 
     execute {
         document("AndroidManifest.xml").use { doc ->
+            for (tag in listOf("uses-permission", "uses-permission-sdk-23")) {
+                val permissions = doc.getElementsByTagName(tag)
+                for (i in permissions.length - 1 downTo 0) {
+                    val element = permissions.item(i) as? Element ?: continue
+                    if (element.androidAttr("name") in AD_PERMISSIONS) element.parentNode.removeChild(element)
+                }
+            }
+
             val application = doc.getElementsByTagName("application").item(0) as Element
+
+            val providers = doc.getElementsByTagName("provider")
+            for (i in providers.length - 1 downTo 0) {
+                val element = providers.item(i) as? Element ?: continue
+                if (element.androidAttr("name") in AD_PROVIDERS) element.parentNode.removeChild(element)
+            }
+            for (tag in listOf("service", "receiver")) {
+                val components = doc.getElementsByTagName(tag)
+                for (i in 0 until components.length) {
+                    val element = components.item(i) as? Element ?: continue
+                    val name = element.androidAttr("name")
+                    if (TELEMETRY_COMPONENT_PREFIXES.any { name.startsWith(it) }) {
+                        element.setAndroidAttr("enabled", "false")
+                    }
+                }
+            }
             val children = application.childNodes
             val existing = (0 until children.length)
                 .mapNotNull { children.item(it) as? Element }

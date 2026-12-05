@@ -14,6 +14,7 @@ import app.template.patches.shared.Constants.AMAZON_IN_COMPATIBILITY
 import app.template.patches.shared.Constants.FLIPKART_COMPATIBILITY
 import app.template.patches.shared.Constants.MEESHO_COMPATIBILITY
 import app.template.patches.shared.Constants.MYNTRA_COMPATIBILITY
+import app.template.patches.shared.Constants.PRICE_HISTORY_COMPATIBILITY
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -29,6 +30,7 @@ private val APP_NAMES = mapOf(
     FLIPKART_COMPATIBILITY.packageName to "Flipkart",
     MYNTRA_COMPATIBILITY.packageName to "Myntra",
     MEESHO_COMPATIBILITY.packageName to "Meesho",
+    PRICE_HISTORY_COMPATIBILITY.packageName to "Price History",
 )
 
 private lateinit var suffixOption: Option<String>
@@ -260,6 +262,7 @@ val installAlongsidePatch = patch(
         FLIPKART_COMPATIBILITY,
         MYNTRA_COMPATIBILITY,
         MEESHO_COMPATIBILITY,
+        PRICE_HISTORY_COMPATIBILITY,
     )
 
     suffixOption = stringOption(

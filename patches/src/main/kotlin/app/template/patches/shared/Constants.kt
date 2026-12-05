@@ -45,4 +45,20 @@ object Constants {
             AppTarget(version = "30.2", versionCode = 886),
         )
     )
+
+    val PRICE_HISTORY_COMPATIBILITY = Compatibility(
+        name = "Price History",
+        packageName = "in.pricehistory.app",
+        appIconColor = 0x6A1B9A,
+        apkFileType = ApkFileType.XAPK,
+        targets = listOf(
+            AppTarget(version = "20.4.0", versionCode = 2040),
+        )
+    )
+
+    /** Every app that gets ad and telemetry removal. */
+    val ALL_BLOCKING_COMPATIBILITY = arrayOf(
+        FLIPKART_COMPATIBILITY, MYNTRA_COMPATIBILITY, MEESHO_COMPATIBILITY,
+        PRICE_HISTORY_COMPATIBILITY,
+    )
 }

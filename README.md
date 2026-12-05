@@ -26,8 +26,9 @@
 | <img src="assets/flipkart.png" width="32" alt=""> | **Flipkart** | `com.flipkart.android` | 9.16 |
 | <img src="assets/myntra.jpg" width="32" alt=""> | **Myntra** | `com.myntra.android` | 4.2611.16 |
 | <img src="assets/meesho.jpg" width="32" alt=""> | **Meesho** | `com.meesho.supply` | 30.2 |
+| <img src="assets/pricehistory.png" width="32" alt=""> | **Price History** | `in.pricehistory.app` | 20.4.0 |
 
-Amazon Shopping (global) is not supported. All four apps ship as split APKs: patch from an `.xapk`, or let Morphe Manager merge them.
+Amazon Shopping (global) is not supported. Price History only gets **Block analytics and tracking** and **Bypass Play license check** (without it the patched copy shows "Something went wrong"). Every app ships as split APKs: patch from an `.xapk`, or let Morphe Manager merge them.
 
 ## Features
 
@@ -36,7 +37,8 @@ Amazon Shopping (global) is not supported. All four apps ship as split APKs: pat
 - **Ranked / Saved lists:** one sheet with every product seen across pages (thumbnails, price, rating, count; colour variants merged) and a persistent Saved shortlist. Copy either list as JSON, or tap **Load more** to scroll the page for more results.
 - **BYOK AI chat:** add a **Google Gemini** or **OpenRouter** key in **Settings**, then ask about `@ranked` or `@saved` in a full-screen chat with clickable product picks (`Best bang for buck`, `Most reliable`, `Compare top 3`).
 - **Price History:** the trend-line button (and each row's trend icon) opens [Price History](https://pricehistoryapp.com/) for that product. On a product page, hold the button for **Product Tools**: price history, save, clean link, search rank vs category median, and `✦ AI Verdict`.
-- **Block analytics** (Flipkart, Myntra, Meesho): disables Firebase Analytics, Crashlytics, Performance, AppsFlyer, and Facebook App Events.
+- **Block analytics** (Flipkart, Myntra, Meesho, Price History): disables Firebase Analytics, Crashlytics, Performance, AppsFlyer, and Facebook App Events, and switches off the Google ad SDK.
+- **Bypass Play license check** (Price History): the patched copy is installed outside Google Play, which the app's licence check rejects.
 - **Install alongside original:** a separate `<App> Morphe` copy; your original app and data stay untouched.
 
 ## Using it
@@ -69,7 +71,7 @@ The patch also adds **Most rated** / **Top rated** (and **Best rated** on Amazon
 
 ### Optional patches
 
-- **Block analytics and tracking** (Flipkart, Myntra, Meesho): disables third-party SDK manifest flags and turns reporting methods of Firebase Analytics, Crashlytics, AppsFlyer, and Facebook App Events into no-ops. Shopping, sign-in, payments, and push notifications are untouched. First-party in-house telemetry is not covered.
+- **Block analytics and tracking** (Flipkart, Myntra, Meesho, Price History): removes advertising-ID permissions and the AdMob start-up provider, disables third-party SDK manifest flags and turns reporting methods of Firebase Analytics, Crashlytics, AppsFlyer, and Facebook App Events into no-ops. Shopping, sign-in, payments, and push notifications are untouched. First-party in-house telemetry is not covered.
 - **Install alongside original** (on by default): renames the package (`<package>.morphe`), launcher label (`<App> Morphe`), authorities, permissions, and font provider references. Don't combine with Morphe's built-in "Clone app" patch; push notifications and signature-locked sign-ins (like Google Sign-In) may not work in the renamed copy.
 
 ## How it works
