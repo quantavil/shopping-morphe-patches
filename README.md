@@ -31,16 +31,14 @@
 
 Amazon Shopping (global) is not supported. Price History only gets **Block analytics and tracking** and **Bypass Play license check** (without it the patched copy shows "Something went wrong"). Every app ships as split APKs: patch from an `.xapk`, or let Morphe Manager merge them.
 
-## Features
+## Patches
 
-- **Sort by rating count:** *Most rated*, *Top rated*, and *Best rated* (Bayesian average, so 5.0 from three ratings doesn't beat 4.5 from twenty thousand). Unrated products go last.
-- **4★+ filter** and **Hide ads**.
-- **Ranked / Saved lists:** one sheet with every product seen across pages (thumbnails, price, rating, count; colour variants merged) and a persistent Saved shortlist. Copy either list as JSON, or tap **Load more** to scroll the page for more results.
-- **BYOK AI chat:** add a **Google Gemini** or **OpenRouter** key in **Settings**, then ask about `@ranked` or `@saved` in a full-screen chat with clickable product picks (`Best bang for buck`, `Most reliable`, `Compare top 3`).
-- **Price History:** the trend-line button (and each row's trend icon) opens [Price History](https://pricehistoryapp.com/) for that product. On a product page, hold the button for **Product Tools**: price history, save, clean link, search rank vs category median, and `✦ AI Verdict`.
-- **Block analytics** (Flipkart, Myntra, Meesho, Price History): disables Firebase Analytics, Crashlytics, Performance, AppsFlyer, and Facebook App Events, and switches off the Google ad SDK.
-- **Bypass Play license check** (Price History): the patched copy is installed outside Google Play, which the app's licence check rejects.
-- **Install alongside original:** a separate `<App> Morphe` copy; your original app and data stay untouched.
+| Patch | Amazon India | Flipkart | Myntra | Meesho | Price History | What it does |
+|---|---|---|---|---|---|---|
+| **Sort by number of ratings** | ✓ | ✓ | ✓ | ✓ | — | *Most rated*, *Top rated*, and *Best rated* (Bayesian average; unrated last), **4★+ filter**, **Hide ads**, cross-page **Ranked / Saved** lists (JSON export & **Load more**), **BYOK AI chat** (Gemini / OpenRouter), and **Price History** / **Product Tools** buttons. |
+| **Block analytics and tracking** | — | ✓ | ✓ | ✓ | ✓ | Removes ad-ID permissions and AdMob startup, disables Firebase Analytics, Crashlytics, Performance, AppsFlyer, and Facebook App Events. |
+| **Bypass Play license check** | — | — | — | — | ✓ | Bypasses the Google Play `pairip` license check that blocks side-loaded copies with "Something went wrong". |
+| **Install alongside original** | ✓ | ✓ | ✓ | ✓ | ✓ | Sideloads as a separate copy (`<package>.morphe`) with an optional `Add "Morphe" to app name` toggle so your original app stays untouched. |
 
 ## Using it
 
