@@ -7,7 +7,8 @@
 <a href="#supported-apps"><img src="assets/amazon.png" width="72" alt="Amazon India"></a>&nbsp;&nbsp;
 <a href="#supported-apps"><img src="assets/flipkart.png" width="72" alt="Flipkart"></a>&nbsp;&nbsp;
 <a href="#supported-apps"><img src="assets/myntra.jpg" width="72" alt="Myntra"></a>&nbsp;&nbsp;
-<a href="#supported-apps"><img src="assets/meesho.jpg" width="72" alt="Meesho"></a>
+<a href="#supported-apps"><img src="assets/meesho.jpg" width="72" alt="Meesho"></a>&nbsp;&nbsp;
+<a href="#supported-apps"><img src="assets/pricehistory.png" width="72" alt="Price History"></a>
 
 [![Add to Morphe](add-to-morphe.svg)](https://morphe.software/add-source?github=quantavil/shopping-morphe-patches)
 
