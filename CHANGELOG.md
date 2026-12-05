@@ -1,3 +1,9 @@
+## [1.6.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.5.1...v1.6.0) (2026-12-05)
+
+### ✨ New Features
+
+* add Price History patches and expand ad/analytics blocking ([01bc755](https://github.com/quantavil/shopping-morphe-patches/commit/01bc7550e003690162d43edd6ef2ee68881f62db))
+
 ## [1.5.1](https://github.com/quantavil/shopping-morphe-patches/compare/v1.5.0...v1.5.1) (2026-12-04)
 
 ### 🐛 Bug Fixes

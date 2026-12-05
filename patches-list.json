@@ -1,10 +1,10 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "patches": [
     {
       "name": "Block analytics and tracking",
-      "description": "Stops the Firebase Analytics, Crashlytics, Performance, AppsFlyer and Facebook App Events SDKs from collecting or sending anything: usage events, crash reports, advertising-ID reads and install attribution. Shopping, login, payments and push notifications are not touched.",
+      "description": "Stops the Firebase Analytics, Crashlytics, Performance, AppsFlyer and Facebook App Events SDKs from collecting or sending anything: usage events, crash reports, advertising-ID reads and install attribution, and switches off the Google ad SDK that serves display ads. Shopping, login, payments, push notifications and the stores' own sponsored listings are not touched.",
       "default": false,
       "category": null,
       "compatiblePackages": [
@@ -70,6 +70,61 @@
                 "ARMEABI_V7A": 886,
                 "X86_64": 886,
                 "X86": 886
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "packageName": "in.pricehistory.app",
+          "name": "Price History",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#6A1B9A",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "20.4.0",
+              "versionCodes": {
+                "ARM64_V8A": 2040,
+                "ARMEABI_V7A": 2040,
+                "X86_64": 2040,
+                "X86": 2040
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Bypass Play license check",
+      "description": "Stops the Google Play license check that blocks the app with \"Something went wrong\" when it is installed outside the Play Store. Without this patch the patched app cannot be used.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "in.pricehistory.app",
+          "name": "Price History",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#6A1B9A",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "20.4.0",
+              "versionCodes": {
+                "ARM64_V8A": 2040,
+                "ARMEABI_V7A": 2040,
+                "X86_64": 2040,
+                "X86": 2040
               },
               "isExperimental": false,
               "minSdk": null,
@@ -171,6 +226,29 @@
                 "ARMEABI_V7A": 886,
                 "X86_64": 886,
                 "X86": 886
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "packageName": "in.pricehistory.app",
+          "name": "Price History",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#6A1B9A",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "20.4.0",
+              "versionCodes": {
+                "ARM64_V8A": 2040,
+                "ARMEABI_V7A": 2040,
+                "X86_64": 2040,
+                "X86": 2040
               },
               "isExperimental": false,
               "minSdk": null,
