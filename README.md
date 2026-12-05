@@ -35,10 +35,10 @@ Amazon Shopping (global) is not supported. Price History only gets **Block analy
 
 | Patch | Amazon India | Flipkart | Myntra | Meesho | Price History | What it does |
 |---|---|---|---|---|---|---|
-| **Sort by number of ratings** | ✓ | ✓ | ✓ | ✓ | — | *Most rated*, *Top rated*, and *Best rated* (Bayesian average; unrated last), **4★+ filter**, **Hide ads**, cross-page **Ranked / Saved** lists (JSON export & **Load more**), **BYOK AI chat** (Gemini / OpenRouter), and **Price History** / **Product Tools** buttons. |
-| **Block analytics and tracking** | ✓ | ✓ | ✓ | ✓ | ✓ | Removes ad-ID, AdServices, and install-referrer permissions, disables AdMob start-up and measurement components, and disables Firebase Analytics, Crashlytics, Performance, AppsFlyer, Facebook App Events, and Amazon APS/Nexus metrics. |
-| **Bypass Play license check** | — | — | — | — | ✓ | Bypasses the Google Play `pairip` license check that blocks side-loaded copies with "Something went wrong". |
-| **Install alongside original** | ✓ | ✓ | ✓ | ✓ | ✓ | Sideloads as a separate copy (`<package>.morphe`) with an optional `Add "Morphe" to app name` toggle so your original app stays untouched. |
+| **Sort by number of ratings** | ✅ | ✅ | ✅ | ✅ | — | *Most rated*, *Top rated*, and *Best rated* (Bayesian average; unrated last), **4★+ filter**, **Hide ads**, cross-page **Ranked / Saved** lists (JSON export & **Load more**), **BYOK AI chat** (Gemini / OpenRouter), and **Price History** / **Product Tools** buttons. |
+| **Block analytics and tracking** | ✅ | ✅ | ✅ | ✅ | ✅ | Removes ad-ID, AdServices, and install-referrer permissions, disables AdMob start-up and measurement components, and disables Firebase Analytics, Crashlytics, Performance, AppsFlyer, Facebook App Events, and Amazon APS/Nexus metrics. |
+| **Bypass Play license check** | — | — | — | — | ✅ | Bypasses the Google Play `pairip` license check that blocks side-loaded copies with "Something went wrong". |
+| **Install alongside original** | ✅ | ✅ | ✅ | ✅ | ✅ | Sideloads as a separate copy (`<package>.morphe`) with an optional `Add "Morphe" to app name` toggle so your original app stays untouched. |
 
 ## Using it
 
@@ -83,12 +83,6 @@ The patch also adds **Most rated** / **Top rated** (and **Best rated** on Amazon
 | **Meesho** | Hooks Retrofit's `MoshiResponseBodyConverter` and `CatalogsRequestBody`; `MeeshoListing` rewrites search/catalog responses. |
 
 Flipkart, Myntra, and Meesho share one programmatic Android view layer (`SortOverlay`, `RankedPanel`, `SettingsSheet`, `PdpToolsSheet`, `OverlayTheme`, `ImageLoader`, `PriceHistory`, `ProductPage`, `Ranker`, `SavedStore`, `AiSettings`, `AiClient`) with zero bundled resources.
-
-## Tested on
-
-Motorola edge 50 fusion (Android 16) with **Amazon India 32.20.2.300**, **Flipkart 9.16**, **Myntra 4.2611.16**, and **Meesho 30.2**, installed alongside the originals.
-
-Known gaps: the keyboard-aware sheets were verified end to end on Flipkart only; live AI calls and Amazon/Myntra/Meesho visual checks are left for manual confirmation. On Amazon, *Hide ads*, *4★+*, and *Load 5 pages* were not re-checked after 1.0.0.
 
 ## Build
 
