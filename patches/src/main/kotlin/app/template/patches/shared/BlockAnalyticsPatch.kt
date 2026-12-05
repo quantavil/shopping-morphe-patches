@@ -35,6 +35,21 @@ private val SDK_ENTRY_POINTS: Map<String, Set<String>> = mapOf(
         "logEvent", "logPurchase", "logProductItem", "logPushNotificationOpen", "logSdkEvent",
         "flush", "activateApp", "setUserID", "updateUserProperties", "setUserData",
     ),
+    "Lcom/amazon/aps/shared/APSAnalytics;" to setOf(
+        "init", "logEvent", "processCriticalEvent", "processEvent",
+    ),
+    "Lcom/amazon/aps/shared/util/APSNetworkManager;" to setOf(
+        "uploadEvent", "uploadFatalEvent",
+    ),
+    "Lcom/amazon/device/ads/AmazonOOAdRegistration;" to setOf(
+        "registerApp", "identifyAmazonUserUsingMAP", "identifyAmazonUserUsingSessionId",
+    ),
+    "Lcom/amazon/client/metrics/nexus/EventUploadService;" to setOf(
+        "onHandleIntent",
+    ),
+    "Lcom/amazon/mShop/metrics/api/MShopEventLogger;" to setOf(
+        "log",
+    ),
 )
 
 /**
@@ -43,8 +58,10 @@ private val SDK_ENTRY_POINTS: Map<String, Set<String>> = mapOf(
  */
 private val MANIFEST_FLAGS: Map<String, String> = mapOf(
     "firebase_analytics_collection_enabled" to "false",
+    "firebase_analytics_collection_deactivated" to "true",
     "google_analytics_adid_collection_enabled" to "false",
     "google_analytics_ssaid_collection_enabled" to "false",
+    "google_analytics_deferred_deep_link_enabled" to "false",
     "firebase_crashlytics_collection_enabled" to "false",
     "firebase_performance_collection_enabled" to "false",
     "firebase_performance_collection_deactivated" to "true",
@@ -59,6 +76,7 @@ private val MANIFEST_FLAGS: Map<String, String> = mapOf(
  */
 private val AD_PERMISSIONS = setOf(
     "com.google.android.gms.permission.AD_ID",
+    "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE",
     "android.permission.ACCESS_ADSERVICES_AD_ID",
     "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
     "android.permission.ACCESS_ADSERVICES_CUSTOM_AUDIENCE",
@@ -67,16 +85,22 @@ private val AD_PERMISSIONS = setOf(
 
 /**
  * Components that exist only to display ads or to upload measurement data. A component the app
- * does not declare is skipped. Providers are removed (so nothing starts at launch); services and
- * receivers are disabled rather than removed so a stray reference cannot crash the app.
+ * does not declare is skipped. Providers are removed (so nothing starts at launch); activities,
+ * services and receivers are disabled rather than removed so a stray reference cannot crash the app.
  */
 private val AD_PROVIDERS = setOf("com.google.android.gms.ads.MobileAdsInitProvider")
 private val TELEMETRY_COMPONENT_PREFIXES = listOf(
     "com.google.android.gms.measurement.",
+    "com.google.android.gms.analytics.",
     "com.google.android.gms.ads.AdService",
+    "com.google.android.gms.ads.AdActivity",
+    "com.google.android.gms.ads.OutOfContextTestingActivity",
     "com.google.android.gms.ads.NotificationHandlerActivity",
     "com.appsflyer.SingleInstallBroadcastReceiver",
     "com.appsflyer.MultipleInstallBroadcastReceiver",
+    "com.amazon.client.metrics.nexus.",
+    "com.flipkart.android.campaignmanager.ReferrerReceiver",
+    "com.myntra.android.analytics.MYNInstallReceiver",
 )
 
 private fun Element.androidAttr(name: String): String =
@@ -98,11 +122,11 @@ private fun Element.removeAndroidAttr(name: String) {
 @Suppress("unused")
 val blockAnalyticsPatch = patch(
     name = "Block analytics and tracking",
-    description = "Stops the Firebase Analytics, Crashlytics, Performance, AppsFlyer and Facebook " +
-        "App Events SDKs from collecting or sending anything: usage events, crash reports, " +
-        "advertising-ID reads and install attribution, and switches off the Google ad SDK that " +
-        "serves display ads. Shopping, login, payments, push notifications and the stores' own " +
-        "sponsored listings are not touched.",
+    description = "Removes ad-ID, AdServices and install-referrer permissions, disables AdMob " +
+        "start-up and measurement components, and turns Firebase Analytics, Crashlytics, " +
+        "Performance, AppsFlyer, Facebook App Events, and Amazon APS/Nexus metrics into no-ops. " +
+        "Shopping, login, payments, push notifications and the stores' own sponsored listings " +
+        "are not touched.",
     default = false,
 ) {
     compatibleWith(*ALL_BLOCKING_COMPATIBILITY)
@@ -124,7 +148,7 @@ val blockAnalyticsPatch = patch(
                 val element = providers.item(i) as? Element ?: continue
                 if (element.androidAttr("name") in AD_PROVIDERS) element.parentNode.removeChild(element)
             }
-            for (tag in listOf("service", "receiver")) {
+            for (tag in listOf("service", "receiver", "activity")) {
                 val components = doc.getElementsByTagName(tag)
                 for (i in 0 until components.length) {
                     val element = components.item(i) as? Element ?: continue

@@ -36,7 +36,7 @@ Amazon Shopping (global) is not supported. Price History only gets **Block analy
 | Patch | Amazon India | Flipkart | Myntra | Meesho | Price History | What it does |
 |---|---|---|---|---|---|---|
 | **Sort by number of ratings** | ✓ | ✓ | ✓ | ✓ | — | *Most rated*, *Top rated*, and *Best rated* (Bayesian average; unrated last), **4★+ filter**, **Hide ads**, cross-page **Ranked / Saved** lists (JSON export & **Load more**), **BYOK AI chat** (Gemini / OpenRouter), and **Price History** / **Product Tools** buttons. |
-| **Block analytics and tracking** | — | ✓ | ✓ | ✓ | ✓ | Removes ad-ID permissions and AdMob startup, disables Firebase Analytics, Crashlytics, Performance, AppsFlyer, and Facebook App Events. |
+| **Block analytics and tracking** | ✓ | ✓ | ✓ | ✓ | ✓ | Removes ad-ID, AdServices, and install-referrer permissions, disables AdMob start-up and measurement components, and disables Firebase Analytics, Crashlytics, Performance, AppsFlyer, Facebook App Events, and Amazon APS/Nexus metrics. |
 | **Bypass Play license check** | — | — | — | — | ✓ | Bypasses the Google Play `pairip` license check that blocks side-loaded copies with "Something went wrong". |
 | **Install alongside original** | ✓ | ✓ | ✓ | ✓ | ✓ | Sideloads as a separate copy (`<package>.morphe`) with an optional `Add "Morphe" to app name` toggle so your original app stays untouched. |
 
@@ -70,7 +70,7 @@ The patch also adds **Most rated** / **Top rated** (and **Best rated** on Amazon
 
 ### Optional patches
 
-- **Block analytics and tracking** (Flipkart, Myntra, Meesho, Price History): removes advertising-ID permissions and the AdMob start-up provider, disables third-party SDK manifest flags and turns reporting methods of Firebase Analytics, Crashlytics, AppsFlyer, and Facebook App Events into no-ops. Shopping, sign-in, payments, and push notifications are untouched. First-party in-house telemetry is not covered.
+- **Block analytics and tracking** (all 5 apps): removes advertising-ID, AdServices, and install-referrer permissions, disables the AdMob start-up provider and measurement components, sets third-party SDK manifest flags off, and turns reporting methods of Firebase Analytics, Crashlytics, AppsFlyer, Facebook App Events, and Amazon APS/Nexus metrics into no-ops. Shopping, sign-in, payments, and push notifications are untouched.
 - **Install alongside original** (on by default): renames the package (`<package>.morphe`), launcher label (`<App> Morphe`), authorities, permissions, and font provider references. Don't combine with Morphe's built-in "Clone app" patch; push notifications and signature-locked sign-ins (like Google Sign-In) may not work in the renamed copy.
 
 ## How it works

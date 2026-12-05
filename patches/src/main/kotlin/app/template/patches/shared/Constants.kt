@@ -58,7 +58,10 @@ object Constants {
 
     /** Every app that gets ad and telemetry removal. */
     val ALL_BLOCKING_COMPATIBILITY = arrayOf(
-        FLIPKART_COMPATIBILITY, MYNTRA_COMPATIBILITY, MEESHO_COMPATIBILITY,
+        AMAZON_IN_COMPATIBILITY,
+        FLIPKART_COMPATIBILITY,
+        MYNTRA_COMPATIBILITY,
+        MEESHO_COMPATIBILITY,
         PRICE_HISTORY_COMPATIBILITY,
     )
 }
