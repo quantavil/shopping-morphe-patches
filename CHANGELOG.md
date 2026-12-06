@@ -1,3 +1,9 @@
+## [1.9.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.8.0...v1.9.0) (2026-12-06)
+
+### ✨ New Features
+
+* bigger full-width photos in the Ranked and Saved grid with buttons on the image ([7596184](https://github.com/quantavil/shopping-morphe-patches/commit/75961844628d1c9147dea206b8c6666b228bbaa3))
+
 ## [1.8.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.7.1...v1.8.0) (2026-12-06)
 
 ### 🐛 Bug Fixes

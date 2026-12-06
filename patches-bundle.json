@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-06T06:35:18",
-  "description": "## [1.8.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.7.1...v1.8.0) (2026-12-06)\n\n### 🐛 Bug Fixes\n\n* clear Ranked on a new search and return to it on Back (Myntra, Flipkart, Meesho) ([7b2cf50](https://github.com/quantavil/shopping-morphe-patches/commit/7b2cf501bc29d7c33371184df446a2bc39e9c974))\n\n### ✨ New Features\n\n* add list/grid toggle to the Ranked and Saved sheets ([df6f79e](https://github.com/quantavil/shopping-morphe-patches/commit/df6f79eab6d8310810f4a96b57b1c3ce8102199d))",
-  "download_url": "https://github.com/quantavil/shopping-morphe-patches/releases/download/v1.8.0/patches-1.8.0.mpp",
+  "created_at": "2026-12-06T06:48:04",
+  "description": "## [1.9.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.8.0...v1.9.0) (2026-12-06)\n\n### ✨ New Features\n\n* bigger full-width photos in the Ranked and Saved grid with buttons on the image ([7596184](https://github.com/quantavil/shopping-morphe-patches/commit/75961844628d1c9147dea206b8c6666b228bbaa3))",
+  "download_url": "https://github.com/quantavil/shopping-morphe-patches/releases/download/v1.9.0/patches-1.9.0.mpp",
   "signature_download_url": "",
-  "version": "1.8.0"
+  "version": "1.9.0"
 }
