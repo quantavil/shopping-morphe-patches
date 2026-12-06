@@ -54,7 +54,9 @@ final class RankedPanel {
 
     private static final int THUMB_W_DP = 64;
     private static final int THUMB_H_DP = 80;
-    private static final int GRID_THUMB_DP = 150;
+    /** Grid photo: full cell width, this much taller than wide (portrait, like the shop's own tiles). */
+    private static final float GRID_IMAGE_RATIO = 1.3f;
+    private static final int GRID_IMAGE_W_DP = 190;
 
     static void show(final Activity activity) {
         show(activity, false, false);
@@ -932,13 +934,13 @@ final class RankedPanel {
                 g = new GridRow();
                 LinearLayout line = new LinearLayout(activity);
                 line.setOrientation(LinearLayout.HORIZONTAL);
-                line.setPadding(dp(activity, 10), dp(activity, 5), dp(activity, 10), dp(activity, 5));
+                line.setPadding(dp(activity, 6), dp(activity, 3), dp(activity, 6), dp(activity, 3));
                 for (int c = 0; c < GRID_COLUMNS; c++) {
                     g.cells[c] = buildCell();
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
                         ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                    lp.leftMargin = dp(activity, c == 0 ? 0 : 5);
-                    lp.rightMargin = dp(activity, c == GRID_COLUMNS - 1 ? 0 : 5);
+                    lp.leftMargin = dp(activity, c == 0 ? 0 : 3);
+                    lp.rightMargin = dp(activity, c == GRID_COLUMNS - 1 ? 0 : 3);
                     line.addView(g.cells[c].root, lp);
                 }
                 row = line;
@@ -981,7 +983,8 @@ final class RankedPanel {
             h.save.setAlpha(isSaved ? 1f : 0.85f);
             h.history.setTag(p.url);
             h.history.setVisibility(PriceHistory.supports(p.url) ? View.VISIBLE : View.GONE);
-            ImageLoader.load(h.thumb, p.imageUrl, dp(activity, GRID_THUMB_DP) * 2, dp(activity, GRID_THUMB_DP) * 2);
+            ImageLoader.load(h.thumb, p.imageUrl, dp(activity, GRID_IMAGE_W_DP),
+                Math.round(dp(activity, GRID_IMAGE_W_DP) * GRID_IMAGE_RATIO));
         }
 
         private Cell buildCell() {
@@ -989,7 +992,13 @@ final class RankedPanel {
             LinearLayout card = new LinearLayout(activity);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setBackground(round(dp(activity, 12), theme.surface));
-            card.setPadding(dp(activity, 6), dp(activity, 6), dp(activity, 6), dp(activity, 8));
+            final float cardRadius = dp(activity, 12);
+            card.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), cardRadius);
+                }
+            });
+            card.setClipToOutline(true);
             card.setClickable(true);
             card.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
@@ -999,19 +1008,19 @@ final class RankedPanel {
             });
             h.root = card;
 
-            FrameLayout photo = new FrameLayout(activity);
-            h.thumb = new ImageView(activity);
-            h.thumb.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            h.thumb.setBackground(round(dp(activity, 8), Color.WHITE));
-            final float radius = dp(activity, 8);
-            h.thumb.setOutlineProvider(new ViewOutlineProvider() {
-                @Override public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+            // The photo takes the whole cell width and stays portrait; the buttons sit on it.
+            FrameLayout photo = new FrameLayout(activity) {
+                @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                    int w = MeasureSpec.getSize(widthSpec);
+                    super.onMeasure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(Math.round(w * GRID_IMAGE_RATIO), MeasureSpec.EXACTLY));
                 }
-            });
-            h.thumb.setClipToOutline(true);
+            };
+            h.thumb = new ImageView(activity);
+            h.thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            h.thumb.setBackgroundColor(Color.WHITE);
             photo.addView(h.thumb, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, GRID_THUMB_DP)));
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
             h.rank = text(activity, 11, true, theme.onAccent);
             h.rank.setGravity(Gravity.CENTER);
@@ -1019,16 +1028,25 @@ final class RankedPanel {
             h.rank.setPadding(dp(activity, 7), dp(activity, 2), dp(activity, 7), dp(activity, 2));
             FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
-            rlp.setMargins(dp(activity, 6), dp(activity, 6), 0, 0);
+            rlp.setMargins(dp(activity, 8), dp(activity, 8), 0, 0);
             photo.addView(h.rank, rlp);
+
+            h.rating = text(activity, 11, true, Color.WHITE);
+            h.rating.setBackground(round(dp(activity, 6), 0xE62E8B57));
+            h.rating.setPadding(dp(activity, 6), dp(activity, 2), dp(activity, 6), dp(activity, 2));
+            h.rating.setSingleLine(true);
+            FrameLayout.LayoutParams ratLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
+            ratLp.setMargins(dp(activity, 8), 0, 0, dp(activity, 8));
+            photo.addView(h.rating, ratLp);
 
             h.save = new ImageView(activity);
             h.save.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            h.save.setPadding(dp(activity, 7), dp(activity, 7), dp(activity, 7), dp(activity, 7));
+            h.save.setPadding(dp(activity, 8), dp(activity, 8), dp(activity, 8), dp(activity, 8));
             h.save.setContentDescription("Save item");
             h.save.setClickable(true);
             h.save.setFocusable(false);
-            h.save.setBackground(round(dp(activity, 16), theme.chip));
+            h.save.setBackground(round(dp(activity, 18), theme.chip));
             h.save.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     Object tag = v.getTag();
@@ -1039,58 +1057,47 @@ final class RankedPanel {
                     }
                 }
             });
-            FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(dp(activity, 32), dp(activity, 32),
+            FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(dp(activity, 36), dp(activity, 36),
                 Gravity.TOP | Gravity.END);
-            slp.setMargins(0, dp(activity, 4), dp(activity, 4), 0);
+            slp.setMargins(0, dp(activity, 6), dp(activity, 6), 0);
             photo.addView(h.save, slp);
 
             h.history = new ImageView(activity);
             h.history.setImageDrawable(new TrendIcon(theme.accent));
             h.history.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            h.history.setPadding(dp(activity, 7), dp(activity, 7), dp(activity, 7), dp(activity, 7));
+            h.history.setPadding(dp(activity, 8), dp(activity, 8), dp(activity, 8), dp(activity, 8));
             h.history.setContentDescription("Price history");
             h.history.setClickable(true);
             h.history.setFocusable(false);
-            h.history.setBackground(round(dp(activity, 16), theme.chip));
+            h.history.setBackground(round(dp(activity, 18), theme.chip));
             h.history.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     Object tag = v.getTag();
                     if (tag instanceof String) PriceHistory.open(activity, (String) tag);
                 }
             });
-            FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(dp(activity, 32), dp(activity, 32),
+            FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(dp(activity, 36), dp(activity, 36),
                 Gravity.BOTTOM | Gravity.END);
-            hlp.setMargins(0, 0, dp(activity, 4), dp(activity, 4));
+            hlp.setMargins(0, 0, dp(activity, 6), dp(activity, 6));
             photo.addView(h.history, hlp);
-            card.addView(photo);
+            card.addView(photo, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-            h.title = text(activity, 12, true, theme.onSurface);
+            LinearLayout info = new LinearLayout(activity);
+            info.setOrientation(LinearLayout.VERTICAL);
+            info.setPadding(dp(activity, 8), dp(activity, 6), dp(activity, 8), dp(activity, 8));
+
+            h.price = text(activity, 14, true, theme.onSurface);
+            h.price.setSingleLine(true);
+            info.addView(h.price);
+
+            h.title = text(activity, 12, false, theme.onSurface);
             h.title.setMaxLines(2);
-            h.title.setMinLines(2);
             h.title.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            tlp.topMargin = dp(activity, 6);
-            card.addView(h.title, tlp);
-
-            LinearLayout meta = new LinearLayout(activity);
-            meta.setOrientation(LinearLayout.HORIZONTAL);
-            meta.setGravity(Gravity.CENTER_VERTICAL);
-            h.price = text(activity, 13, true, theme.onSurface);
-            h.price.setSingleLine(true);
-            h.rating = text(activity, 11, true, Color.WHITE);
-            h.rating.setBackground(round(dp(activity, 6), 0xFF2E8B57));
-            h.rating.setPadding(dp(activity, 5), dp(activity, 1), dp(activity, 5), dp(activity, 1));
-            h.rating.setSingleLine(true);
-            LinearLayout.LayoutParams ratLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            ratLp.leftMargin = dp(activity, 6);
-            meta.addView(h.price);
-            meta.addView(h.rating, ratLp);
-            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            mlp.topMargin = dp(activity, 4);
-            card.addView(meta, mlp);
+            tlp.topMargin = dp(activity, 2);
+            info.addView(h.title, tlp);
 
             h.count = text(activity, 11, false, theme.subtle);
             h.count.setSingleLine(true);
@@ -1098,7 +1105,8 @@ final class RankedPanel {
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             clp.topMargin = dp(activity, 2);
-            card.addView(h.count, clp);
+            info.addView(h.count, clp);
+            card.addView(info);
             return h;
         }
 
