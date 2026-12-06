@@ -777,6 +777,7 @@ final class RankedPanel {
         try {
             intent.setPackage(activity.getPackageName());
             activity.startActivity(intent);
+            ListingReturn.armFromRanked(activity);
             return true;
         } catch (Throwable inApp) {
             try {

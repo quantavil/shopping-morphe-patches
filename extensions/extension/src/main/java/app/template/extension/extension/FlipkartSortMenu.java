@@ -144,6 +144,7 @@ final class FlipkartSortMenu {
     static void onPageUri(String uri) {
         if (uri == null) return;
         ProductPage.onFlipkartUri(uri);
+        ListingReturn.noteFlipkartPage(uri);
         Matcher m = SORT_PARAM.matcher(uri);
         if (!m.find()) return;
         String value = m.group(1);

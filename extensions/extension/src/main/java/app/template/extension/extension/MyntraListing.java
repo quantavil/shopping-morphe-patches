@@ -156,6 +156,8 @@ final class MyntraListing {
         if (listing) SortState.noteListing();
         try {
             JSONObject root = new JSONObject(json);
+            // A first page for a different search than the last one: start the Ranked list over.
+            if (isListingPage(json)) ListingReturn.noteListing(root.optString("uri"));
             ListingSorter.Stats stats = new ListingSorter.Stats();
             stats.record = listing;
             ListingSorter.rewrite(root, LIST_KEYS, RULES, stats, 0);

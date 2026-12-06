@@ -132,6 +132,7 @@ final class SortOverlay {
                 }
             }
         }
+        ListingReturn.onResumed(activity);
         attach(activity);
         View content = activity.findViewById(android.R.id.content);
         if (content != null) {
@@ -502,6 +503,21 @@ final class SortOverlay {
                                         && (action == android.view.KeyEvent.ACTION_DOWN
                                             || action == android.view.KeyEvent.ACTION_UP)) {
                                     if (action == android.view.KeyEvent.ACTION_UP) hideMenu.run();
+                                    return Boolean.TRUE;
+                                }
+                                if (ListingReturn.armed(activity)
+                                        && (action == android.view.KeyEvent.ACTION_DOWN
+                                            || action == android.view.KeyEvent.ACTION_UP)) {
+                                    // Opened from the Ranked sheet: the app's stack was reset, so
+                                    // Back would skip the search. Re-open it instead.
+                                    if (action == android.view.KeyEvent.ACTION_UP) {
+                                        if (ListingReturn.returnToListing(activity)) {
+                                            ProductPage.clear();
+                                            fab.post(refresh);
+                                        } else {
+                                            activity.onBackPressed();
+                                        }
+                                    }
                                     return Boolean.TRUE;
                                 }
                                 if (action == android.view.KeyEvent.ACTION_UP && ProductPage.current() != null) {

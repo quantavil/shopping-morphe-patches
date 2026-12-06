@@ -24,6 +24,8 @@ final class RankedStore {
     private static final Map<String, Product> sProducts = new LinkedHashMap<>();
     private static long sLastAdd;
     private static int sAddedCount;
+    /** Identity of the search the collected products belong to, or null before any listing. */
+    private static String sListingKey;
 
     /** Adds (or merges) a product. Ads must never be passed in. */
     static synchronized void add(Product p, long nowMs) {
@@ -64,9 +66,26 @@ final class RankedStore {
         return sAddedCount;
     }
 
+    /**
+     * A first-page listing for the search {@code key} is arriving. A different search than the
+     * one collected so far starts over; the same one (reload, sort change) keeps what is there.
+     * Returns true when the collection was cleared.
+     */
+    static synchronized boolean beginListing(String key) {
+        if (key == null || key.isEmpty()) return false;
+        boolean fresh = sListingKey != null && !key.equals(sListingKey);
+        sListingKey = key;
+        if (fresh) {
+            sProducts.clear();
+            sLastAdd = 0;
+        }
+        return fresh;
+    }
+
     static synchronized void clear() {
         sProducts.clear();
         sLastAdd = 0;
+        sListingKey = null;
     }
 
     static synchronized List<Product> snapshot() {

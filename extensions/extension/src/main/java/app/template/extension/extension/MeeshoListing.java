@@ -103,6 +103,7 @@ final class MeeshoListing {
             if (isNonListingFeed(root)) return json;
             ProductPage.clear();
             SortState.noteListing();
+            ListingReturn.noteMeeshoSearch(root.optString("corrected_search_term"));
             ListingSorter.Stats stats = new ListingSorter.Stats();
             ListingSorter.rewrite(root, LIST_KEYS, RULES, stats, 0);
             if (!stats.changed()) return json;
