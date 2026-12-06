@@ -32,7 +32,8 @@ final class AmazonSortScript {
 
     private AmazonSortScript() {}
 
-    static final String JS = """
+    // Two text blocks: one string constant may not exceed 65535 bytes.
+    private static final String JS_A = """
 (function () {
   'use strict';
   if (window.__morpheSort) { window.__morpheSort.refresh(); return; }
@@ -364,7 +365,12 @@ final class AmazonSortScript {
   function sendSvg(color, size) { return svgIcon('__SEND_SVG__', color, size, false); }
   function bookmarkSvg(color, size, filled) { return svgIcon('__BOOKMARK_SVG__', color, size, !!filled); }
   function copySvg(color, size) { return svgIcon('__COPY_SVG__', color, size, false); }
+  function gridSvg(color, size) { return svgIcon('__GRID_SVG__', color, size, false); }
+  function listSvg(color, size) { return svgIcon('__LIST_SVG__', color, size, false); }
 
+""";
+
+    private static final String JS_B = """
   // '/dp/<ASIN>' when the page is a product page, else null.
   function productPath() {
     var m = /\\/(?:dp|gp\\/product)\\/([A-Z0-9]{10})(?:[\\/?]|$)/i.exec(location.pathname);
@@ -780,6 +786,60 @@ final class AmazonSortScript {
     } catch (e) { toast('Price history is not available here.'); }
   }
 
+  // Grid layout: two photo cards per row, Save and Price history on the photo.
+  function cellEl(c, item, i) {
+    var p = item.p;
+    var a = el('a', 'display:flex;flex-direction:column;min-width:0;border-radius:12px;overflow:hidden;'
+      + 'text-decoration:none;color:' + c.onSurface + ';background:' + c.chip);
+    a.href = p.url;
+    var th = el('div', 'position:relative;width:100%;padding-top:130%;background:#fff');
+    if (p.img) {
+      var im = el('img', 'position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block');
+      im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = p.img;
+      th.appendChild(im);
+    }
+    th.appendChild(el('div', 'position:absolute;left:6px;top:6px;min-width:22px;padding:2px 7px;border-radius:11px;text-align:center;'
+      + 'font:700 11px ' + FONT + ';color:#fff;background:rgba(0,0,0,.62)', String(i + 1)));
+    if (p.r > 0) th.appendChild(el('div', 'position:absolute;left:6px;bottom:6px;padding:2px 7px;border-radius:8px;'
+      + 'font:700 11px ' + FONT + ';color:#fff;background:rgba(46,139,87,.92)', '★ ' + p.r.toFixed(1)));
+    var saved = !!(window.MorpheTools && window.MorpheTools.isSaved && window.MorpheTools.isSaved(p.id));
+    var saveBtn = el('span', 'position:absolute;right:6px;top:6px;width:36px;height:36px;border-radius:18px;display:flex;'
+      + 'align-items:center;justify-content:center;background:rgba(255,255,255,.92)');
+    saveBtn.appendChild(bookmarkSvg(saved ? c.accent : '#555', 18, saved));
+    saveBtn.setAttribute('role', 'button');
+    saveBtn.setAttribute('aria-label', 'Save item');
+    tap(saveBtn, function () {
+      if (window.MorpheTools && window.MorpheTools.toggleSaved) {
+        var payload = JSON.stringify({ id: p.id, title: p.title, price: p.price, rating: p.r, count: p.n,
+          url: new URL(p.url, location.href).href, imageUrl: p.img });
+        var added = window.MorpheTools.toggleSaved(payload);
+        toast(added ? 'Saved to shortlist' : 'Removed from Saved');
+        saveBtn.textContent = '';
+        saveBtn.appendChild(bookmarkSvg(added ? c.accent : '#555', 18, added));
+        if (panel.inSaved) drawPanel(true);
+      }
+    });
+    th.appendChild(saveBtn);
+    var hist = el('span', 'position:absolute;right:6px;bottom:6px;width:36px;height:36px;border-radius:18px;display:flex;'
+      + 'align-items:center;justify-content:center;background:rgba(255,255,255,.92)');
+    hist.appendChild(trendSvg(c.accent, 20));
+    hist.setAttribute('role', 'button');
+    hist.setAttribute('aria-label', 'Price history');
+    tap(hist, function () { priceHistory(p.url); });
+    th.appendChild(hist);
+    a.appendChild(th);
+    var info = el('div', 'padding:6px 8px 8px');
+    if (p.price > 0) info.appendChild(el('div', 'font:700 14px ' + FONT + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis',
+      '₹' + fmt(Math.round(p.price))));
+    info.appendChild(el('div', 'font:12px ' + FONT + ';display:-webkit-box;-webkit-line-clamp:2;'
+      + '-webkit-box-orient:vertical;overflow:hidden;margin-top:2px', p.title));
+    var ct = countText(p.n);
+    var extra = (ct || !(p.r > 0) ? (ct || 'no rating shown') : '') + (item.variants > 0 ? (ct || !(p.r > 0) ? ' · ' : '') + '+' + item.variants : '');
+    if (extra) info.appendChild(el('div', 'font:11px ' + FONT + ';color:' + c.subtle + ';margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', extra));
+    a.appendChild(info);
+    return a;
+  }
+
   function rowEl(c, item, i) {
     var p = item.p;
     var a = el('a', 'display:flex;align-items:center;padding:10px 16px 10px 12px;text-decoration:none;'
@@ -964,7 +1024,7 @@ final class AmazonSortScript {
     // Amazon changes the page all the time: redraw only when something shown has changed,
     // so the list keeps its scroll position.
     var sig = [all, list.length, rows.length, panel.mode, panel.four, !!panel.loadingMore,
-      !!panel.inChat, isSaved, aiOn, chat.length, c.dark].join('|');
+      !!panel.inChat, isSaved, aiOn, chat.length, c.dark, !!panel.grid].join('|');
     if (!force && box.getAttribute('data-sig') === sig) return;
     box.setAttribute('data-sig', sig);
     var oldBody = sheet.querySelector('[data-body]');
@@ -1042,7 +1102,14 @@ final class AmazonSortScript {
       });
       var spacer = el('div', 'flex:1');
       chipRow.appendChild(spacer);
-      var copyBtn = el('div', 'flex:none;width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;'
+      var viewBtn = el('div', 'flex:none;width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;'
+        + 'background:' + c.chip + ';cursor:pointer');
+      viewBtn.setAttribute('role', 'button');
+      viewBtn.setAttribute('aria-label', panel.grid ? 'Show as list' : 'Show as grid');
+      viewBtn.appendChild(panel.grid ? listSvg(c.subtle, 15) : gridSvg(c.subtle, 15));
+      tap(viewBtn, function () { panel.grid = !panel.grid; drawPanel(true); });
+      chipRow.appendChild(viewBtn);
+      var copyBtn = el('div', 'flex:none;margin-left:0;width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;'
         + 'background:' + c.chip + ';cursor:pointer' + (!list.length ? ';opacity:.35' : ''));
       copyBtn.setAttribute('role', 'button');
       copyBtn.setAttribute('aria-label', 'Copy JSON');
@@ -1096,7 +1163,13 @@ final class AmazonSortScript {
           isSaved ? 'No saved items yet. Tap the bookmark icon on any product to save it here.'
             : 'Nothing collected yet. Scroll the results and products show up here.'));
       }
-      rows.slice(0, 300).forEach(function (item, i) { body.appendChild(rowEl(c, item, i)); });
+      if (panel.grid) {
+        var gridBox = el('div', 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px 10px');
+        rows.slice(0, 300).forEach(function (item, i) { gridBox.appendChild(cellEl(c, item, i)); });
+        body.appendChild(gridBox);
+      } else {
+        rows.slice(0, 300).forEach(function (item, i) { body.appendChild(rowEl(c, item, i)); });
+      }
       if (rows.length > 300) {
         body.appendChild(el('div', 'padding:14px 16px;text-align:center;font:12px ' + FONT + ';color:' + c.subtle,
           'Showing top 300 of ' + rows.length + ' rows'));
@@ -1403,9 +1476,14 @@ final class AmazonSortScript {
   window.__morpheSort = { refresh: refresh, store: store, state: state, panel: panel };
   refresh();
 })();
-""".replace("__TREND_SVG__", TrendIcon.SVG_PATH)
-   .replace("__TRASH_SVG__", TrashIcon.SVG_PATH)
-   .replace("__SEND_SVG__", SendIcon.SVG_PATH)
-   .replace("__BOOKMARK_SVG__", BookmarkIcon.SVG_PATH)
-   .replace("__COPY_SVG__", CopyIcon.SVG_PATH);
+""";
+
+    static final String JS = JS_A.concat(JS_B)
+        .replace("__TREND_SVG__", TrendIcon.SVG_PATH)
+        .replace("__TRASH_SVG__", TrashIcon.SVG_PATH)
+        .replace("__SEND_SVG__", SendIcon.SVG_PATH)
+        .replace("__BOOKMARK_SVG__", BookmarkIcon.SVG_PATH)
+        .replace("__COPY_SVG__", CopyIcon.SVG_PATH)
+        .replace("__GRID_SVG__", ViewModeIcon.SVG_GRID)
+        .replace("__LIST_SVG__", ViewModeIcon.SVG_LIST);
 }
