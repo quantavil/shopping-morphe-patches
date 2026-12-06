@@ -48,9 +48,13 @@ final class RankedPanel {
     /** The panel's own mode: it can't be "off" — a ranked list needs an order. */
     private static SortState.Mode sMode = SortState.Mode.COUNT;
     private static boolean sMinFour;
+    /** Ranked and Saved show as a two-column grid instead of a list; kept while the app runs. */
+    private static boolean sGrid;
+    private static final int GRID_COLUMNS = 2;
 
     private static final int THUMB_W_DP = 64;
     private static final int THUMB_H_DP = 80;
+    private static final int GRID_THUMB_DP = 150;
 
     static void show(final Activity activity) {
         show(activity, false, false);
@@ -156,6 +160,11 @@ final class RankedPanel {
         copyJsonBtn.setContentDescription("Copy JSON");
         copyJsonBtn.setClickable(true);
         copyJsonBtn.setBackground(round(dp(activity, 14), theme.chip));
+        final ImageView gridBtn = new ImageView(activity);
+        gridBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        gridBtn.setPadding(dp(activity, 7), dp(activity, 7), dp(activity, 7), dp(activity, 7));
+        gridBtn.setClickable(true);
+        gridBtn.setBackground(round(dp(activity, 14), theme.chip));
         LinearLayout.LayoutParams scLp1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         LinearLayout.LayoutParams scLp2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         scLp2.leftMargin = dp(activity, 6);
@@ -167,6 +176,9 @@ final class RankedPanel {
         sortChips.addView(topRated, scLp2);
         sortChips.addView(best, scLp3);
         sortChips.addView(chipSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
+        LinearLayout.LayoutParams gridLp = new LinearLayout.LayoutParams(dp(activity, 30), dp(activity, 30));
+        gridLp.rightMargin = dp(activity, 6);
+        sortChips.addView(gridBtn, gridLp);
         sortChips.addView(copyJsonBtn, copyLp);
         LinearLayout.LayoutParams scRowLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -195,6 +207,10 @@ final class RankedPanel {
         final Adapter adapter = new Adapter(activity, theme, new Runnable() {
             @Override public void run() {
                 if (refreshHolder[0] != null) refreshHolder[0].run();
+            }
+        }, new Adapter.Opener() {
+            @Override public void open(Product p) {
+                if (RankedPanel.open(activity, p)) dialog.dismiss();
             }
         });
         list.setAdapter(adapter);
@@ -278,6 +294,10 @@ final class RankedPanel {
                 currentItems.clear();
                 currentItems.addAll(source);
                 List<Ranker.Row> rows = isSaved ? wrapSaved(source) : Ranker.collapse(source);
+                adapter.setGrid(sGrid);
+                list.setDividerHeight(sGrid ? 0 : 1);
+                gridBtn.setImageDrawable(new ViewModeIcon(theme.subtle, !sGrid));
+                gridBtn.setContentDescription(sGrid ? "Show as list" : "Show as grid");
                 adapter.set(rows);
                 boolean showFooter = !inChat[0] && !isSaved && !rows.isEmpty();
                 loadMoreBtn.setVisibility(showFooter ? View.VISIBLE : View.GONE);
@@ -443,6 +463,13 @@ final class RankedPanel {
             }
         };
         rebuildChips.run();
+        gridBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                sGrid = !sGrid;
+                refresh.run();
+                list.setSelection(0);
+            }
+        });
         copyJsonBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (currentItems.isEmpty()) {
@@ -798,12 +825,22 @@ final class RankedPanel {
         private final Activity activity;
         private final OverlayTheme theme;
         private final Runnable onSavedChanged;
+        private final Opener opener;
         private List<Ranker.Row> items = new ArrayList<>();
+        private boolean grid;
 
-        Adapter(Activity activity, OverlayTheme theme, Runnable onSavedChanged) {
+        /** Opens a product tapped in a grid cell (list rows are opened by the ListView). */
+        interface Opener { void open(Product p); }
+
+        Adapter(Activity activity, OverlayTheme theme, Runnable onSavedChanged, Opener opener) {
             this.activity = activity;
             this.theme = theme;
             this.onSavedChanged = onSavedChanged;
+            this.opener = opener;
+        }
+
+        void setGrid(boolean on) {
+            grid = on;
         }
 
         void set(List<Ranker.Row> next) {
@@ -811,11 +848,17 @@ final class RankedPanel {
             notifyDataSetChanged();
         }
 
+        /** The row of a list position; null in the grid, where cells take their own taps. */
         Ranker.Row get(int position) {
+            if (grid) return null;
             return position >= 0 && position < items.size() ? items.get(position) : null;
         }
 
-        @Override public int getCount() { return items.size(); }
+        @Override public int getCount() {
+            return grid ? (items.size() + GRID_COLUMNS - 1) / GRID_COLUMNS : items.size();
+        }
+        @Override public int getViewTypeCount() { return 2; }
+        @Override public int getItemViewType(int position) { return grid ? 1 : 0; }
         @Override public Object getItem(int position) { return get(position); }
         @Override public long getItemId(int position) { return position; }
 
@@ -826,8 +869,19 @@ final class RankedPanel {
             ImageView thumb;
         }
 
+        private static final class Cell {
+            View root;
+            TextView rank, title, price, rating, count, variants;
+            ImageView save, history, thumb;
+        }
+
+        private static final class GridRow {
+            final Cell[] cells = new Cell[GRID_COLUMNS];
+        }
+
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
+            if (grid) return gridRow(position, convertView);
             Holder h;
             View row = convertView;
             if (row == null || !(row.getTag() instanceof Holder)) {
@@ -868,6 +922,183 @@ final class RankedPanel {
             h.history.setVisibility(PriceHistory.supports(p.url) ? View.VISIBLE : View.GONE);
             ImageLoader.load(h.thumb, p.imageUrl, dp(activity, THUMB_W_DP) * 2, dp(activity, THUMB_H_DP) * 2);
             return row;
+        }
+
+        private View gridRow(int position, View convertView) {
+            GridRow g;
+            View row = convertView;
+            if (row == null || !(row.getTag() instanceof GridRow)) {
+                g = new GridRow();
+                LinearLayout line = new LinearLayout(activity);
+                line.setOrientation(LinearLayout.HORIZONTAL);
+                line.setPadding(dp(activity, 10), dp(activity, 5), dp(activity, 10), dp(activity, 5));
+                for (int c = 0; c < GRID_COLUMNS; c++) {
+                    g.cells[c] = buildCell();
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    lp.leftMargin = dp(activity, c == 0 ? 0 : 5);
+                    lp.rightMargin = dp(activity, c == GRID_COLUMNS - 1 ? 0 : 5);
+                    line.addView(g.cells[c].root, lp);
+                }
+                row = line;
+                row.setTag(g);
+            } else {
+                g = (GridRow) row.getTag();
+            }
+            for (int c = 0; c < GRID_COLUMNS; c++) {
+                int index = position * GRID_COLUMNS + c;
+                Cell cell = g.cells[c];
+                if (index >= items.size()) {
+                    cell.root.setVisibility(View.INVISIBLE);
+                    cell.root.setTag(null);
+                    continue;
+                }
+                cell.root.setVisibility(View.VISIBLE);
+                bindCell(cell, items.get(index), index);
+            }
+            return row;
+        }
+
+        private void bindCell(Cell h, Ranker.Row item, int index) {
+            Product p = item.product;
+            h.root.setTag(p);
+            h.rank.setText(String.valueOf(index + 1));
+            h.title.setText(p.title);
+            h.price.setText(priceText(p));
+            h.price.setVisibility(p.price > 0 ? View.VISIBLE : View.GONE);
+            h.rating.setText(p.hasRating() ? String.format(Locale.US, "★ %.1f", p.rating) : "");
+            h.rating.setVisibility(p.hasRating() ? View.VISIBLE : View.GONE);
+            String count = countText(p);
+            String shownCount = count.isEmpty() && !p.hasRating() ? "no rating shown" : count;
+            if (item.variants > 0) shownCount = shownCount.isEmpty()
+                ? variantText(item.variants) : shownCount + " · " + variantText(item.variants);
+            h.count.setText(shownCount);
+            h.count.setVisibility(shownCount.isEmpty() ? View.GONE : View.VISIBLE);
+            h.save.setTag(p);
+            boolean isSaved = SavedStore.contains(activity, p.id);
+            h.save.setImageDrawable(new BookmarkIcon(isSaved ? theme.accent : theme.subtle, isSaved));
+            h.save.setAlpha(isSaved ? 1f : 0.85f);
+            h.history.setTag(p.url);
+            h.history.setVisibility(PriceHistory.supports(p.url) ? View.VISIBLE : View.GONE);
+            ImageLoader.load(h.thumb, p.imageUrl, dp(activity, GRID_THUMB_DP) * 2, dp(activity, GRID_THUMB_DP) * 2);
+        }
+
+        private Cell buildCell() {
+            final Cell h = new Cell();
+            LinearLayout card = new LinearLayout(activity);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(round(dp(activity, 12), theme.surface));
+            card.setPadding(dp(activity, 6), dp(activity, 6), dp(activity, 6), dp(activity, 8));
+            card.setClickable(true);
+            card.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Object tag = v.getTag();
+                    if (tag instanceof Product && opener != null) opener.open((Product) tag);
+                }
+            });
+            h.root = card;
+
+            FrameLayout photo = new FrameLayout(activity);
+            h.thumb = new ImageView(activity);
+            h.thumb.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            h.thumb.setBackground(round(dp(activity, 8), Color.WHITE));
+            final float radius = dp(activity, 8);
+            h.thumb.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+                }
+            });
+            h.thumb.setClipToOutline(true);
+            photo.addView(h.thumb, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, GRID_THUMB_DP)));
+
+            h.rank = text(activity, 11, true, theme.onAccent);
+            h.rank.setGravity(Gravity.CENTER);
+            h.rank.setBackground(round(dp(activity, 10), theme.accent));
+            h.rank.setPadding(dp(activity, 7), dp(activity, 2), dp(activity, 7), dp(activity, 2));
+            FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
+            rlp.setMargins(dp(activity, 6), dp(activity, 6), 0, 0);
+            photo.addView(h.rank, rlp);
+
+            h.save = new ImageView(activity);
+            h.save.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            h.save.setPadding(dp(activity, 7), dp(activity, 7), dp(activity, 7), dp(activity, 7));
+            h.save.setContentDescription("Save item");
+            h.save.setClickable(true);
+            h.save.setFocusable(false);
+            h.save.setBackground(round(dp(activity, 16), theme.chip));
+            h.save.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Object tag = v.getTag();
+                    if (tag instanceof Product) {
+                        boolean added = SavedStore.toggle(activity, (Product) tag);
+                        toast(activity, added ? "Saved to shortlist" : "Removed from Saved");
+                        if (onSavedChanged != null) onSavedChanged.run();
+                    }
+                }
+            });
+            FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(dp(activity, 32), dp(activity, 32),
+                Gravity.TOP | Gravity.END);
+            slp.setMargins(0, dp(activity, 4), dp(activity, 4), 0);
+            photo.addView(h.save, slp);
+
+            h.history = new ImageView(activity);
+            h.history.setImageDrawable(new TrendIcon(theme.accent));
+            h.history.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            h.history.setPadding(dp(activity, 7), dp(activity, 7), dp(activity, 7), dp(activity, 7));
+            h.history.setContentDescription("Price history");
+            h.history.setClickable(true);
+            h.history.setFocusable(false);
+            h.history.setBackground(round(dp(activity, 16), theme.chip));
+            h.history.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Object tag = v.getTag();
+                    if (tag instanceof String) PriceHistory.open(activity, (String) tag);
+                }
+            });
+            FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(dp(activity, 32), dp(activity, 32),
+                Gravity.BOTTOM | Gravity.END);
+            hlp.setMargins(0, 0, dp(activity, 4), dp(activity, 4));
+            photo.addView(h.history, hlp);
+            card.addView(photo);
+
+            h.title = text(activity, 12, true, theme.onSurface);
+            h.title.setMaxLines(2);
+            h.title.setMinLines(2);
+            h.title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tlp.topMargin = dp(activity, 6);
+            card.addView(h.title, tlp);
+
+            LinearLayout meta = new LinearLayout(activity);
+            meta.setOrientation(LinearLayout.HORIZONTAL);
+            meta.setGravity(Gravity.CENTER_VERTICAL);
+            h.price = text(activity, 13, true, theme.onSurface);
+            h.price.setSingleLine(true);
+            h.rating = text(activity, 11, true, Color.WHITE);
+            h.rating.setBackground(round(dp(activity, 6), 0xFF2E8B57));
+            h.rating.setPadding(dp(activity, 5), dp(activity, 1), dp(activity, 5), dp(activity, 1));
+            h.rating.setSingleLine(true);
+            LinearLayout.LayoutParams ratLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ratLp.leftMargin = dp(activity, 6);
+            meta.addView(h.price);
+            meta.addView(h.rating, ratLp);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            mlp.topMargin = dp(activity, 4);
+            card.addView(meta, mlp);
+
+            h.count = text(activity, 11, false, theme.subtle);
+            h.count.setSingleLine(true);
+            h.count.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp.topMargin = dp(activity, 2);
+            card.addView(h.count, clp);
+            return h;
         }
 
         private View build(Holder h) {
