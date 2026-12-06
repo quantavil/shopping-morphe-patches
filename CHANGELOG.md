@@ -1,3 +1,13 @@
+## [1.8.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.7.1...v1.8.0) (2026-12-06)
+
+### 🐛 Bug Fixes
+
+* clear Ranked on a new search and return to it on Back (Myntra, Flipkart, Meesho) ([7b2cf50](https://github.com/quantavil/shopping-morphe-patches/commit/7b2cf501bc29d7c33371184df446a2bc39e9c974))
+
+### ✨ New Features
+
+* add list/grid toggle to the Ranked and Saved sheets ([df6f79e](https://github.com/quantavil/shopping-morphe-patches/commit/df6f79eab6d8310810f4a96b57b1c3ce8102199d))
+
 ## [1.7.1](https://github.com/quantavil/shopping-morphe-patches/compare/v1.7.0...v1.7.1) (2026-12-05)
 
 ### 🐛 Bug Fixes
