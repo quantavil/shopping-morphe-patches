@@ -1,3 +1,9 @@
+## [1.10.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.9.0...v1.10.0) (2026-12-06)
+
+### ✨ New Features
+
+* add list/grid toggle to the Amazon Ranked and Saved sheet ([5c7ceb5](https://github.com/quantavil/shopping-morphe-patches/commit/5c7ceb504187887832558d69918d725526934c24))
+
 ## [1.9.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.8.0...v1.9.0) (2026-12-06)
 
 ### ✨ New Features
