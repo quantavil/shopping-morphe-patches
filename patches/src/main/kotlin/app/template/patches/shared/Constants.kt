@@ -42,7 +42,7 @@ object Constants {
         appIconColor = 0x9F2089,
         apkFileType = ApkFileType.XAPK,
         targets = listOf(
-            AppTarget(version = "30.2", versionCode = 886),
+            AppTarget(version = "30.3", versionCode = 889),
         )
     )
 

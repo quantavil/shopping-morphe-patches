@@ -26,7 +26,7 @@
 | <img src="assets/amazon.png" width="32" alt=""> | **Amazon India** | `in.amazon.mShop.android.shopping` | 32.20.2.300 |
 | <img src="assets/flipkart.png" width="32" alt=""> | **Flipkart** | `com.flipkart.android` | 9.16 |
 | <img src="assets/myntra.jpg" width="32" alt=""> | **Myntra** | `com.myntra.android` | 4.2611.16 |
-| <img src="assets/meesho.jpg" width="32" alt=""> | **Meesho** | `com.meesho.supply` | 30.2 |
+| <img src="assets/meesho.jpg" width="32" alt=""> | **Meesho** | `com.meesho.supply` | 30.3 |
 | <img src="assets/pricehistory.png" width="32" alt=""> | **Price History** | `in.pricehistory.app` | 20.4.0 |
 
 Amazon Shopping (global) is not supported. Price History only gets **Block analytics and tracking** and **Bypass Play license check** (without it the patched copy shows "Something went wrong"). Every app ships as split APKs: patch from an `.xapk`, or let Morphe Manager merge them.

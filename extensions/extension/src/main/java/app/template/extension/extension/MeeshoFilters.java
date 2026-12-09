@@ -9,7 +9,6 @@ import java.lang.reflect.Method;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -302,7 +301,7 @@ final class MeeshoFilters {
             boolean ok = true;
             for (int i = 0; i < types.length; i++) {
                 Class<?> p = m.getParameterTypes()[i];
-                if (!p.isAssignableFrom(types[i]) && !wrap(p).isAssignableFrom(wrap(types[i]))) {
+                if (!p.isAssignableFrom(types[i])) {
                     ok = false;
                     break;
                 }
@@ -310,14 +309,6 @@ final class MeeshoFilters {
             if (ok) return m;
         }
         return null;
-    }
-
-    private static Class<?> wrap(Class<?> c) {
-        if (!c.isPrimitive()) return c;
-        if (c == int.class) return Integer.class;
-        if (c == long.class) return Long.class;
-        if (c == boolean.class) return Boolean.class;
-        return c;
     }
 
     /** The JSON text of a request body, recovered from its captured bytes. */
@@ -414,14 +405,5 @@ final class MeeshoFilters {
             }
         } catch (Throwable ignored) {}
         return null;
-    }
-
-    /** Ordered keys, for tests/diagnostics. */
-    static List<String> filterKeys(JSONObject filter) {
-        List<String> out = new ArrayList<>();
-        if (filter == null) return out;
-        Iterator<String> it = filter.keys();
-        while (it.hasNext()) out.add(it.next());
-        return out;
     }
 }
