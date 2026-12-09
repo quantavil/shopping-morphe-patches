@@ -133,4 +133,43 @@ public class FilterMemoryTest {
         assertNull(FilterMemory.activeRaw());
         assertEquals(baseUrl, FilterMemory.buildReloadUrl(baseUrl, "flipkart", FilterMemory.activeRaw()));
     }
+
+    @Test
+    public void parsesAndModifiesMeeshoPayloads() {
+        // Real captured payloads: labels.1=306 (Category Kurta Sets),
+        // labels.9=443 (Gender Women).
+        String p306 = "eyJmaWVsZCI6ImxhYmVscy4xIiwib3AiOiJpbiIsInZhbHVlIjoiMzA2In0=";
+        String p443 = "eyJmaWVsZCI6ImxhYmVscy45Iiwib3AiOiJpbiIsInZhbHVlIjoiNDQzIn0=";
+        String raw = p306 + "," + p443;
+        String baseUrl = "https://www.meesho.com/search?q=kurta";
+
+        java.util.Map<String, String> labels = new java.util.LinkedHashMap<>();
+        labels.put("1", "Category");
+        labels.put("9", "Gender");
+        java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
+        values.put("306", "Kurta Sets");
+        values.put("443", "Women");
+        FilterMemory.noteMeeshoLabels(labels, values);
+
+        FilterMemory.put("meesho", "kurta", raw);
+        FilterMemory.setActive("meesho", "kurta", raw, baseUrl);
+        assertEquals(2, FilterMemory.activeCount());
+        assertEquals(2, FilterMemory.activeSelectionCount());
+        assertEquals("Category: Kurta Sets", FilterMemory.activeItems().get(0).label);
+        assertEquals("Gender: Women", FilterMemory.activeItems().get(1).label);
+
+        // Reload for Meesho is the plain search URL: re-searching re-injects
+        // whatever raw selection remains.
+        assertEquals(baseUrl, FilterMemory.buildReloadUrl(baseUrl, "meesho", raw));
+
+        FilterMemory.removeActiveItem(1);
+        assertEquals(1, FilterMemory.activeCount());
+        assertEquals(p306, FilterMemory.activeRaw());
+        assertEquals("https://www.meesho.com/search?q=kurta", FilterMemory.activeBaseUrl());
+
+        FilterMemory.removeActiveItem(0);
+        assertEquals(0, FilterMemory.activeCount());
+        assertNull(FilterMemory.activeRaw());
+        assertEquals(baseUrl, FilterMemory.activeBaseUrl());
+    }
 }

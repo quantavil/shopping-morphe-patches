@@ -97,6 +97,15 @@ public final class SortByRatingsHelper {
         return SortState.sortOn() ? Math.max(limit, MEESHO_SORT_PAGE_SIZE) : limit;
     }
 
+    /**
+     * Meesho: OkHttpClient.newCall hook. Returns the Request to send —
+     * the original, or one rebuilt with remembered search filters.
+     */
+    public static Object meeshoHttpRequest(Object request) {
+        Object out = MeeshoFilters.onHttpRequest(request);
+        return out != null ? out : request;
+    }
+
     /** Myntra: rewrites a response body before it is handed to React Native. */
     public static String processMyntraResponse(String json) {
         return MyntraListing.process(json);

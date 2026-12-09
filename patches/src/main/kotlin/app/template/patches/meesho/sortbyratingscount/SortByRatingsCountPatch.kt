@@ -16,6 +16,17 @@ val meeshoSortByRatingsCountPatch = patch(
     extendWith("extensions/extension.mpe")
 
     execute {
+        // Remembered search filters: capture/inject at the one point every
+        // search listing POST passes through (p1 = Request, replaced in place).
+        OkHttpNewCallFingerprint.method.addInstructions(
+            0,
+            """
+                invoke-static {p1}, $HELPER->meeshoHttpRequest(Ljava/lang/Object;)Ljava/lang/Object;
+                move-result-object p1
+                check-cast p1, Lokhttp3/Request;
+            """.trimIndent(),
+        )
+
         // Our "Most rated" / "Top rated" sort entries: tell the extension when the app
         // sends one of them (p2 = SortOption).
         SortOptionToJsonFingerprint.method.addInstructions(

@@ -56,6 +56,13 @@ final class FilterMemory {
     private static final Map<String, String> sCache = new HashMap<>();
     private static volatile boolean sTestMode;
 
+    // Meesho display names learned from sort-filter responses
+    // (label_id -> label, label_value_id -> display_name); persisted so the
+    // panel still reads well after a process restart.
+    private static final Map<String, String> sMeeshoLabelNames = new LinkedHashMap<>();
+    private static final Map<String, String> sMeeshoValueNames = new LinkedHashMap<>();
+    private static boolean sMeeshoLabelsLoaded;
+
     private static volatile String sActiveApp;
     private static volatile String sActiveKey;
     private static volatile String sActiveRaw;
@@ -141,6 +148,10 @@ final class FilterMemory {
             sActiveItems = Collections.unmodifiableList(parseFlipkartItems(raw));
             return;
         }
+        if ("meesho".equals(sActiveApp)) {
+            sActiveItems = Collections.unmodifiableList(parseMeeshoItems(raw));
+            return;
+        }
         List<FilterValue> single = Collections.singletonList(new FilterValue(raw, raw, null));
         sActiveItems = Collections.singletonList(new FilterItem(raw, "Filter", raw, single));
     }
@@ -209,6 +220,17 @@ final class FilterMemory {
             }
             if (joined.length() == 0) remove(sActiveApp, sActiveKey);
             else put(sActiveApp, sActiveKey, joined.toString());
+        } else if ("meesho".equals(sActiveApp)) {
+            StringBuilder joined = new StringBuilder();
+            for (int i = 0; i < items.size(); i++) {
+                if (i == index) continue;
+                for (FilterValue fv : items.get(i).values) {
+                    if (joined.length() > 0) joined.append(',');
+                    joined.append(fv.rawValue);
+                }
+            }
+            if (joined.length() == 0) remove(sActiveApp, sActiveKey);
+            else put(sActiveApp, sActiveKey, joined.toString());
         } else {
             remove(sActiveApp, sActiveKey);
         }
@@ -230,6 +252,20 @@ final class FilterMemory {
                 for (int j = 0; j < vals.size(); j++) {
                     if (i == itemIndex && j == valueIndex) continue;
                     if (joined.length() > 0) joined.append('&');
+                    joined.append(vals.get(j).rawValue);
+                }
+            }
+            if (joined.length() == 0) remove(sActiveApp, sActiveKey);
+            else put(sActiveApp, sActiveKey, joined.toString());
+            return;
+        }
+        if ("meesho".equals(sActiveApp)) {
+            StringBuilder joined = new StringBuilder();
+            for (int i = 0; i < items.size(); i++) {
+                List<FilterValue> vals = items.get(i).values;
+                for (int j = 0; j < vals.size(); j++) {
+                    if (i == itemIndex && j == valueIndex) continue;
+                    if (joined.length() > 0) joined.append(',');
                     joined.append(vals.get(j).rawValue);
                 }
             }
@@ -477,6 +513,117 @@ final class FilterMemory {
         }
     }
 
+    /**
+     * Meesho remembered selections are the comma-joined base64 payloads
+     * ({@code {"field":"labels.<id>","op":"in","value":"<vid>"}}); display
+     * names come from {@link #noteMeeshoLabels} when known.
+     */
+    static List<FilterItem> parseMeeshoItems(String raw) {
+        if (raw == null || raw.isEmpty()) return Collections.emptyList();
+        ensureMeeshoLabelsLoaded();
+        Map<String, List<FilterValue>> grouped = new LinkedHashMap<>();
+        Map<String, String> categories = new LinkedHashMap<>();
+        for (MeeshoFilters.Payload p : MeeshoFilters.decodeRaw(raw)) {
+            String cat = sMeeshoLabelNames.get(p.labelId);
+            if (cat == null || cat.isEmpty()) {
+                cat = p.labelId.isEmpty() ? "Filter" : "Label " + p.labelId;
+            }
+            String display = sMeeshoValueNames.get(p.valueId);
+            if (display == null || display.isEmpty()) {
+                display = p.valueId.isEmpty() ? p.raw : "Value " + p.valueId;
+            }
+            List<FilterValue> list = grouped.get(p.labelId);
+            if (list == null) {
+                list = new ArrayList<>();
+                grouped.put(p.labelId, list);
+                categories.put(p.labelId, cat);
+            }
+            list.add(new FilterValue(p.raw, display, null));
+        }
+        List<FilterItem> out = new ArrayList<>(grouped.size());
+        for (Map.Entry<String, List<FilterValue>> e : grouped.entrySet()) {
+            String cat = categories.get(e.getKey());
+            List<FilterValue> vals = Collections.unmodifiableList(e.getValue());
+            StringBuilder summary = new StringBuilder();
+            for (FilterValue fv : vals) {
+                if (summary.length() > 0) summary.append(", ");
+                summary.append(fv.label);
+            }
+            out.add(new FilterItem(e.getKey(), cat, cat + ": " + summary, vals));
+        }
+        return out;
+    }
+
+    static synchronized void noteMeeshoLabels(Map<String, String> labelNames,
+                                                Map<String, String> valueNames) {
+        ensureMeeshoLabelsLoadedLocked();
+        boolean changed = false;
+        if (labelNames != null) {
+            for (Map.Entry<String, String> e : labelNames.entrySet()) {
+                if (e.getKey() == null || e.getValue() == null) continue;
+                if (!e.getValue().equals(sMeeshoLabelNames.get(e.getKey()))) {
+                    sMeeshoLabelNames.put(e.getKey(), e.getValue());
+                    changed = true;
+                }
+            }
+        }
+        if (valueNames != null) {
+            for (Map.Entry<String, String> e : valueNames.entrySet()) {
+                if (e.getKey() == null || e.getValue() == null) continue;
+                if (!e.getValue().equals(sMeeshoValueNames.get(e.getKey()))) {
+                    sMeeshoValueNames.put(e.getKey(), e.getValue());
+                    changed = true;
+                }
+            }
+        }
+        if (!changed) return;
+        if (!sTestMode) {
+            SharedPreferences p = prefs();
+            if (p != null) {
+                p.edit()
+                    .putString("meesho:labelNames", encodeNameMap(sMeeshoLabelNames))
+                    .putString("meesho:valueNames", encodeNameMap(sMeeshoValueNames))
+                    .apply();
+            }
+        }
+        if ("meesho".equals(sActiveApp)) rebuildActiveItems();
+    }
+
+    private static void ensureMeeshoLabelsLoaded() {
+        synchronized (FilterMemory.class) {
+            ensureMeeshoLabelsLoadedLocked();
+        }
+    }
+
+    private static void ensureMeeshoLabelsLoadedLocked() {
+        if (sMeeshoLabelsLoaded) return;
+        sMeeshoLabelsLoaded = true;
+        if (sTestMode) return;
+        SharedPreferences p = prefs();
+        if (p == null) return;
+        decodeNameMap(p.getString("meesho:labelNames", null), sMeeshoLabelNames);
+        decodeNameMap(p.getString("meesho:valueNames", null), sMeeshoValueNames);
+    }
+
+    private static String encodeNameMap(Map<String, String> map) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> e : map.entrySet()) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(e.getKey()).append('\t')
+                .append(e.getValue().replace('\t', ' ').replace('\n', ' '));
+        }
+        return sb.toString();
+    }
+
+    private static void decodeNameMap(String raw, Map<String, String> into) {
+        if (raw == null || raw.isEmpty()) return;
+        for (String line : raw.split("\n")) {
+            int tab = line.indexOf('\t');
+            if (tab <= 0 || tab == line.length() - 1) continue;
+            into.put(line.substring(0, tab), line.substring(tab + 1));
+        }
+    }
+
     static String buildReloadUrl(String baseUrl, String app, String raw) {
         if (baseUrl == null || baseUrl.isEmpty()) return baseUrl;
         if ("myntra".equals(app)) return MyntraSortMenu.setQueryParam(baseUrl, "f", raw);
@@ -496,6 +643,9 @@ final class FilterMemory {
     static synchronized void forTest() {
         sTestMode = true;
         sCache.clear();
+        sMeeshoLabelNames.clear();
+        sMeeshoValueNames.clear();
+        sMeeshoLabelsLoaded = true;
         clearActive();
     }
 

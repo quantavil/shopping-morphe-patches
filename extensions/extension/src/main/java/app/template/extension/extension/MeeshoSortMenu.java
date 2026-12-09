@@ -30,6 +30,8 @@ final class MeeshoSortMenu {
 
     /** Adds our two entries to every {@code sort_options} list in the response. */
     static String rewriteResponse(String json) {
+        // Learn filter label/value display names for the remembered-filters panel.
+        MeeshoFilters.noteLabelsFromResponse(json);
         if (json == null || json.indexOf("\"sort_options\"") < 0) return json;
         try {
             JSONObject root = new JSONObject(json);

@@ -15,6 +15,20 @@ internal val MoshiResponseBodyConverterFingerprint = Fingerprint(
 )
 
 /**
+ * `OkHttpClient.newCall(Request)`. Every Meesho search listing POST
+ * (`/api/3.0/catalogs`, body built by the app as a JSON string) passes
+ * through here, so remembered filters are captured/injected at this one
+ * point and the request is rebuilt with the updated body. `p1` is the
+ * Request; the helper returns the Request to actually send.
+ */
+internal val OkHttpNewCallFingerprint = Fingerprint(
+    definingClass = "Lokhttp3/OkHttpClient;",
+    name = "newCall",
+    returnType = "Lokhttp3/Call;",
+    parameters = listOf("Lokhttp3/Request;"),
+)
+
+/**
  * `CatalogsRequestBody(filter, searchSessionId, cursor, offset, limit, ...)`:
  * the request model of every catalog / search listing call. `limit` is the
  * page size, register p5.
