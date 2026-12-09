@@ -9,8 +9,8 @@ import app.template.patches.shared.HELPER
 @Suppress("unused")
 val flipkartSortByRatingsCountPatch = patch(
     name = "Sort by number of ratings",
-    description = "Adds Sort (off / most / top / best rated), 4★+, Hide ads, a 'Ranked' list, " +
-        "and Price History lookup to Flipkart listings and product pages.",
+    description = "Adds Sort (off / most / top / best rated), 4★+, Hide ads, remembered search filters, " +
+        "a 'Ranked' list, and Price History lookup to Flipkart listings and product pages.",
     default = false,
 ) {
     compatibleWith(FLIPKART_COMPATIBILITY)
