@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "patches": [
     {
       "name": "Block analytics and tracking",
@@ -87,12 +87,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "30.2",
+              "version": "30.3",
               "versionCodes": {
-                "ARM64_V8A": 886,
-                "ARMEABI_V7A": 886,
-                "X86_64": 886,
-                "X86": 886
+                "ARM64_V8A": 889,
+                "ARMEABI_V7A": 889,
+                "X86_64": 889,
+                "X86": 889
               },
               "isExperimental": false,
               "minSdk": null,
@@ -161,7 +161,7 @@
     {
       "name": "Install alongside original",
       "description": "Installs the patched app under its own package name and app name, so the original app stays installed. Push notifications and some sign-in options may not work in the separate copy. Disable it to replace the original app instead.",
-      "default": true,
+      "default": false,
       "category": null,
       "compatiblePackages": [
         {
@@ -243,12 +243,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "30.2",
+              "version": "30.3",
               "versionCodes": {
-                "ARM64_V8A": 886,
-                "ARMEABI_V7A": 886,
-                "X86_64": 886,
-                "X86": 886
+                "ARM64_V8A": 889,
+                "ARMEABI_V7A": 889,
+                "X86_64": 889,
+                "X86": 889
               },
               "isExperimental": false,
               "minSdk": null,
@@ -390,12 +390,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "30.2",
+              "version": "30.3",
               "versionCodes": {
-                "ARM64_V8A": 886,
-                "ARMEABI_V7A": 886,
-                "X86_64": 886,
-                "X86": 886
+                "ARM64_V8A": 889,
+                "ARMEABI_V7A": 889,
+                "X86_64": 889,
+                "X86": 889
               },
               "isExperimental": false,
               "minSdk": null,

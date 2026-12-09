@@ -1,3 +1,16 @@
+## [1.11.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.10.0...v1.11.0) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* re-sync Amazon active filters when opening Filters after PDP back ([cf20fbc](https://github.com/quantavil/shopping-morphe-patches/commit/cf20fbc0a2f7ead3ae7845b19b2c31d61eb6514e))
+
+### ✨ New Features
+
+* remember and auto-apply search filters for Amazon India ([8a00cf4](https://github.com/quantavil/shopping-morphe-patches/commit/8a00cf454c128f920da96459cbb823e5b4028a37))
+* remember and auto-apply search filters for Meesho ([44c19dd](https://github.com/quantavil/shopping-morphe-patches/commit/44c19dd74f630045ccb1c301669fbe576d2ee9ff))
+* remember and auto-apply search filters for Myntra and Flipkart ([a1a259a](https://github.com/quantavil/shopping-morphe-patches/commit/a1a259aa55ff2fb1c574bc533cf5b2f5a730c491))
+* show active-filter indicator dot on Amazon FAB ([a6cead8](https://github.com/quantavil/shopping-morphe-patches/commit/a6cead89885a52bc30eb9a4d03edc4c705cd84f6))
+
 ## [1.10.0](https://github.com/quantavil/shopping-morphe-patches/compare/v1.9.0...v1.10.0) (2026-12-06)
 
 ### ✨ New Features
