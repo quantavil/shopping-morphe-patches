@@ -42,7 +42,7 @@ Amazon Shopping (global) is not supported. Price History only gets **Block analy
 
 ## Using it
 
-On listing screens a draggable round button sits at the bottom-right (position is remembered). Tap it for the menu:
+On listing screens a draggable round button sits at the bottom-right (position is remembered, with a dot when search filters are active). Tap it for the menu:
 
 | Row | What it does |
 |---|---|

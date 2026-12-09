@@ -4,7 +4,7 @@ Guidance for AI agents working in this repo. Humans: see [DEVELOPMENT.md](DEVELO
 
 ## What this is
 
-A [Morphe](https://morphe.software) patch bundle for **Amazon India, Flipkart, Myntra, and Meesho** (`quantavil/shopping-morphe-patches`, branch `main`). Features: ratings sort (*Most / Top / Best rated*), *4★+* filter, *Hide ads*, cross-page *Ranked* sheet, *Price History* button (on Ranked rows and product pages), and *Block analytics*.
+A [Morphe](https://morphe.software) patch bundle for **Amazon India, Flipkart, Myntra, and Meesho** (`quantavil/shopping-morphe-patches`, branch `main`). Features: ratings sort (*Most / Top / Best rated*), *4★+* filter, *Hide ads*, remembered per-query search filters with *Filters · N* (`FilterMemory` / `FilterPanel`), cross-page *Ranked* sheet, *Price History* button (on Ranked rows and product pages), and *Block analytics*.
 
 It also patches **Price History** (`in.pricehistory.app`), which gets no sort feature: only *Block analytics and tracking* (plus the Google ad SDK) and *Bypass Play license check*. Price History's "Exit Price History?" dialog is Dart code in a Flutter app and is intentionally not patched.
 
@@ -14,7 +14,7 @@ It also patches **Price History** (`in.pricehistory.app`), which gets no sort fe
 |---|---|
 | `patches/src/main/kotlin/app/template/patches/<app>/sortbyratingscount/` | Thin patches: fingerprints and hooks handing data to the extension. |
 | `patches/src/main/kotlin/app/template/patches/shared/` | `BlockAnalyticsPatch`, `BypassLicenseCheckPatch`, `InstallAlongsidePatch`, `StringResultHook`, `Constants.kt`. |
-| `extensions/extension/src/main/java/.../extension/` | Plain-Java extension: sorting, overlay, Ranked sheet, price history, `AmazonSortScript`. |
+| `extensions/extension/src/main/java/.../extension/` | Plain-Java extension: sorting, remembered filters (`FilterMemory`, `FilterPanel`), overlay, Ranked sheet, price history, `AmazonSortScript`. |
 | `extensions/extension/src/test/java/` | JVM unit tests. |
 | `patches-list.json`, `patches-bundle.json`, `CHANGELOG.md`, `gradle.properties` | Release-workflow outputs. Do not hand-edit. |
 
@@ -46,11 +46,11 @@ node --check extensions/extension/build/amazon-sort.compiled.js
 ./gradlew patches:build
 ```
 
-Patch from a scratch dir with a stock `.xapk` and `~/test.p12`:
+Patch from a scratch dir with a stock `.xapk` and `~/test.p12` (`Install alongside original` is optional and `default = false`):
 
 ```bash
 java -jar ~/.local/opt/morphe/morphe-desktop-2.6.3-all.jar patch -p <patches.mpp> \
-  -e "Sort by number of ratings" -e "Install alongside original" --exclusive \
+  -e "Sort by number of ratings" -e "Block analytics and tracking" --exclusive \
   --keystore ~/test.p12 --keystore-password changeit --keystore-entry-alias test \
   --keystore-entry-password changeit -t ./tmp-<app> -o <app>.apk <app>.xapk
 adb install -r <app>.apk
