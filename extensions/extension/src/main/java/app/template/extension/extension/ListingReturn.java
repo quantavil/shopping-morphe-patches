@@ -208,23 +208,29 @@ final class ListingReturn {
         return activity != null && page != null && page.get() == activity;
     }
 
+    /** Re-opens a URL inside the host app package; false when unavailable or launch fails. */
+    static boolean launchPackageUrl(Activity activity, String url) {
+        if (activity == null || url == null || url.isEmpty()) return false;
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.setPackage(activity.getPackageName());
+            activity.startActivity(intent);
+            return true;
+        } catch (Throwable t) {
+            SortByRatingsHelper.log("listing launch failed: " + t);
+            return false;
+        }
+    }
+
     /** Re-opens the search in the app itself. False when it could not be launched. */
     static boolean returnToListing(Activity activity) {
         String link = sArmedLink;
         sArmedLink = null;
-        if (link == null || activity == null) return false;
-        try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(link));
-            intent.setPackage(activity.getPackageName());
-            activity.startActivity(intent);
-            WeakReference<Activity> origin = sOrigin;
-            // A product page that is an activity of its own would be left under the search.
-            if (origin != null && origin.get() != null && origin.get() != activity) activity.finish();
-            return true;
-        } catch (Throwable t) {
-            SortByRatingsHelper.log("listing return failed: " + t);
-            return false;
-        }
+        if (!launchPackageUrl(activity, link)) return false;
+        WeakReference<Activity> origin = sOrigin;
+        // A product page that is an activity of its own would be left under the search.
+        if (origin != null && origin.get() != null && origin.get() != activity) activity.finish();
+        return true;
     }
 
     /** Unit tests. */

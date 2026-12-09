@@ -98,6 +98,13 @@ final class OverlayTheme {
         return d;
     }
 
+    /** A rounded rectangle with fill colour and a hairline border. */
+    static GradientDrawable outlined(float radiusPx, int fillColor, int strokeWidthPx, int strokeColor) {
+        GradientDrawable d = round(radiusPx, fillColor);
+        d.setStroke(Math.max(1, strokeWidthPx), strokeColor);
+        return d;
+    }
+
     static android.widget.TextView text(Context context, int sp, boolean bold, int color) {
         android.widget.TextView tv = new android.widget.TextView(context);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);

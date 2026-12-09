@@ -23,6 +23,33 @@ val flipkartSortByRatingsCountPatch = patch(
             "invoke-static/range {p1 .. p1}, $HELPER->flipkartPageUri(Ljava/lang/String;)V",
         )
 
+        // Static method: p0 = com.flipkart.rome.datatypes.request.page.v4.m
+        MapiPageFetchFingerprint.method.addInstructions(
+            0,
+            "invoke-static/range {p0 .. p0}, $HELPER->flipkartPageRequest(Ljava/lang/Object;)V",
+        )
+
+        // Instance method: p1 = com.flipkart.rome.datatypes.request.page.v4.m
+        ReactMultiWidgetPageFetchFingerprint.method.addInstructions(
+            0,
+            "invoke-static/range {p1 .. p1}, $HELPER->flipkartPageRequest(Ljava/lang/Object;)V",
+        )
+
+        // Instance method: p1 = android.net.Uri
+        MultiWidgetContentProviderQueryFingerprint.method.addInstructions(
+            0,
+            "invoke-static/range {p1 .. p1}, $HELPER->flipkartContentUri(Landroid/net/Uri;)V",
+        )
+
+        // Instance method: p1 = String pageUrl, p2 = boolean forceFetch
+        ReactRepositoryFetchPageDataFingerprint.method.addInstructions(
+            0,
+            """
+                invoke-static {p1, p2}, $HELPER->flipkartReactPageUrl(Ljava/lang/String;Z)Ljava/lang/String;
+                move-result-object p1
+            """.trimIndent(),
+        )
+
         // Every NetworkCaller variant resolves the JS Promise from a
         // `OnSuccess(String)` callback.  Transform the raw JSON in place before
         // the original code resolves it (and, for the *AndCache variants,

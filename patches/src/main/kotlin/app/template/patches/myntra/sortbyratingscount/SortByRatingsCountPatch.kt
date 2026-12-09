@@ -38,11 +38,22 @@ val myntraSortByRatingsCountPatch = patch(
         """.trimIndent()
         LayoutEngineBridgePageDataFingerprint.method.addInstructions(0, rewritePage)
         LayoutEngineProcessSuccessFingerprint.method.addInstructions(0, rewritePage)
-        // The page request (sort changes go through here as CHANGE_URI requests).
+        // The page request (sort/filter changes go through here as CHANGE_URI requests).
         LayoutEngineGetPageFromCoreFingerprint.method.addInstructions(
             0,
-            "invoke-static/range {p1 .. p1}, $HELPER->myntraPageRequest(Ljava/lang/Object;)V",
+            """
+                invoke-static/range {p1 .. p1}, $HELPER->myntraPageRequest(Ljava/lang/Object;)Ljava/lang/Object;
+                move-result-object p1
+                check-cast p1, Lcom/facebook/react/bridge/ReadableMap;
+            """.trimIndent(),
         )
+        // Rewrite navigation URLs for remembered filters so JS initializes filter badges/checkmarks.
+        val rewriteNav = """
+            invoke-static {p1}, $HELPER->myntraNavigateUrl(Ljava/lang/String;)Ljava/lang/String;
+            move-result-object p1
+        """.trimIndent()
+        MyntraNavigateToFingerprint.method.addInstructions(0, rewriteNav)
+        MyntraNavigateWithBundleFingerprint.method.addInstructions(0, rewriteNav)
         // fetch() / XHR blob responses: search and listing pages arrive here.
         BlobResponseHandlerFingerprint.method.filterByteArrayResults("processMyntraBytes") {
             it.definingClass == "Lokhttp3/ResponseBody;" && it.parameterTypes.isEmpty()

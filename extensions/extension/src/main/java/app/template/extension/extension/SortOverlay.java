@@ -98,6 +98,14 @@ final class SortOverlay {
         });
     }
 
+    /** Returns the currently resumed Activity if alive, or null. */
+    static Activity resumedActivity() {
+        synchronized (sPdpLock) {
+            Activity a = sResumedActivity != null ? sResumedActivity.get() : null;
+            return (a != null && !a.isFinishing() && !a.isDestroyed()) ? a : null;
+        }
+    }
+
     /** Claims the PDP epoch immediately if an activity is already resumed (e.g. async response). */
     static void onProductNoted(int epoch) {
         synchronized (sPdpLock) {
@@ -219,6 +227,7 @@ final class SortOverlay {
 
         final CompactRow four = compactRow(activity, theme, "4★+ only");
         final CompactRow ads = compactRow(activity, theme, "Hide ads");
+        final CompactRow activeFilter = compactRow(activity, theme, "Filters");
         View divider = new View(activity);
         divider.setBackgroundColor(theme.stroke);
         LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(
@@ -256,6 +265,7 @@ final class SortOverlay {
         menu.addView(menuHead);
         menu.addView(four.root);
         menu.addView(ads.root, rowGapLp(activity));
+        menu.addView(activeFilter.root, rowGapLp(activity));
         menu.addView(divider, divLp);
         menu.addView(inlineRow);
         menu.addView(askAiBtn, aiLp);
@@ -289,8 +299,18 @@ final class SortOverlay {
                 boolean product = ProductPage.current() != null;
                 boolean show = product || SortState.listingRecent();
                 fab.setVisibility(show ? View.VISIBLE : View.GONE);
-                if (!show) hideMenu.run();
+                if (!show) {
+                    hideMenu.run();
+                    FilterMemory.clearActive();
+                }
                 fab.setProduct(product);
+                int filterCount = product ? 0 : FilterMemory.activeCount();
+                boolean hasFilter = filterCount > 0;
+                fab.setFilterActive(hasFilter);
+                activeFilter.root.setVisibility(hasFilter ? View.VISIBLE : View.GONE);
+                if (hasFilter) {
+                    paintCompactRow(activity, theme, activeFilter, true, String.valueOf(filterCount));
+                }
                 paintCompactRow(activity, theme, four, SortState.minFour(), SortState.minFour() ? "On" : null);
                 paintCompactRow(activity, theme, ads, SortState.hideAds(), SortState.hideAds() ? "On" : null);
                 paintCompactBox(ranked, String.valueOf(RankedStore.size()));
@@ -323,6 +343,12 @@ final class SortOverlay {
                                    : "Ads: shown again");
                 scheduleCollapse.run();
                 refresh.run();
+            }
+        });
+        activeFilter.root.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                hideMenu.run();
+                FilterPanel.show(activity, refresh);
             }
         });
         ranked.root.setOnClickListener(new View.OnClickListener() {
@@ -790,6 +816,7 @@ final class SortOverlay {
         private final OverlayTheme theme;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean product;
+        private boolean filterActive;
         boolean dragging;
         boolean paused;
         Runnable refreshTask;
@@ -830,6 +857,13 @@ final class SortOverlay {
             }
         }
 
+        void setFilterActive(boolean on) {
+            if (on != filterActive) {
+                filterActive = on;
+                invalidate();
+            }
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
             float u = getResources().getDisplayMetrics().density;
@@ -848,6 +882,12 @@ final class SortOverlay {
             for (int i = 0; i < 3; i++) {
                 float l = cx - 9 * u, t = top + i * (barH + gap);
                 canvas.drawRoundRect(new RectF(l, t, l + widths[i], t + barH), barH, barH, paint);
+            }
+            if (filterActive) {
+                paint.setColor(theme.surface);
+                canvas.drawCircle(cx + 12.5f * u, cy - 11.5f * u, 6f * u, paint);
+                paint.setColor(theme.accent);
+                canvas.drawCircle(cx + 12.5f * u, cy - 11.5f * u, 4.2f * u, paint);
             }
         }
     }

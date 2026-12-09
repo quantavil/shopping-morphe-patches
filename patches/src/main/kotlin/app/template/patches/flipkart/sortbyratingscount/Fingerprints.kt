@@ -86,3 +86,54 @@ internal val AddUriAndActionHeadersFingerprint = Fingerprint(
     returnType = "V",
     parameters = listOf("Ljava/util/Map;", "Ljava/lang/String;", "Ljava/lang/String;"),
 )
+
+/**
+ * MultiWidget native page fetch (`AbstractC0256f.b(mVar, ...)`), where `mVar.a` is the
+ * `pageUri` string before Retrofit serializes the request body.
+ */
+internal val MapiPageFetchFingerprint = Fingerprint(
+    returnType = "Lcom/flipkart/mapi/client/a;",
+    parameters = listOf(
+        "Lcom/flipkart/rome/datatypes/request/page/v4/m;",
+        "Ljava/lang/String;",
+        "Z",
+        "Ljava/lang/String;",
+        "Ljava/lang/String;",
+        "Ljava/util/Map;",
+    ),
+)
+
+/** React-MultiWidget page fetch (`createPageFetchCall(pageRequest, networkConfig)`). */
+internal val ReactMultiWidgetPageFetchFingerprint = Fingerprint(
+    name = "createPageFetchCall",
+    returnType = "Lcom/flipkart/mapi/client/a;",
+    parameters = listOf("Lcom/flipkart/rome/datatypes/request/page/v4/m;", "Lcom/flipkart/android/reactmultiwidget/"),
+)
+
+/**
+ * MultiWidget ContentProvider query: fires on every legacy MultiWidget search/browse
+ * screen load including SQLite cache hits.
+ */
+internal val MultiWidgetContentProviderQueryFingerprint = Fingerprint(
+    definingClass = "Lcom/flipkart/android/newmultiwidget/data/provider/MultiWidgetContentProvider;",
+    name = "query",
+    returnType = "Landroid/database/Cursor;",
+    parameters = listOf(
+        "Landroid/net/Uri;",
+        "[Ljava/lang/String;",
+        "Ljava/lang/String;",
+        "[Ljava/lang/String;",
+        "Ljava/lang/String;",
+    ),
+)
+
+/**
+ * React-MultiWidget repository `fetchPageData(String pageUrl, boolean forceFetch, boolean ...)`,
+ * used by `BrowseReactViewModelFragment` for both initial searches (cache + network) and filter
+ * changes.
+ */
+internal val ReactRepositoryFetchPageDataFingerprint = Fingerprint(
+    name = "fetchPageData",
+    parameters = listOf("Ljava/lang/String;", "Z", "Z"),
+    strings = listOf("pageUrl"),
+)

@@ -63,3 +63,15 @@ internal val LayoutEngineGetPageFromCoreFingerprint = Fingerprint(
     definingClass = LAYOUT_ENGINE,
     name = "getLEPageFromCore",
 )
+
+private const val NAVIGATOR = "Lcom/myntra/android/react/nativemodules/MYNJSNavigator;"
+
+internal val MyntraNavigateToFingerprint = Fingerprint(
+    definingClass = NAVIGATOR,
+    name = "navigateTo",
+)
+
+internal val MyntraNavigateWithBundleFingerprint = Fingerprint(
+    definingClass = NAVIGATOR,
+    name = "navigateWithBundle",
+)

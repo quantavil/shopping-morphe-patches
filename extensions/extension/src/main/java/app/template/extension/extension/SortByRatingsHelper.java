@@ -107,9 +107,29 @@ public final class SortByRatingsHelper {
         FlipkartSortMenu.onPageUri(uri);
     }
 
+    /** Flipkart: MAPI PageRequest (com.flipkart.rome.datatypes.request.page.v4.m). */
+    public static void flipkartPageRequest(Object pageRequest) {
+        FlipkartSortMenu.onPageRequest(pageRequest);
+    }
+
+    /** Flipkart: MultiWidget ContentProvider query URI (covers SQLite cache hits). */
+    public static void flipkartContentUri(android.net.Uri uri) {
+        FlipkartSortMenu.onContentUri(uri);
+    }
+
+    /** Flipkart: React-MultiWidget repository pageUrl (covers BrowseReactViewModelFragment cache + network). */
+    public static String flipkartReactPageUrl(String pageUrl, boolean forceFetch) {
+        return FlipkartSortMenu.onReactPageUrl(pageUrl, forceFetch);
+    }
+
     /** Myntra: the layout-engine page request the app is sending (hooked in LayoutEngineModule). */
-    public static void myntraPageRequest(Object request) {
-        MyntraSortMenu.onPageRequest(request);
+    public static Object myntraPageRequest(Object request) {
+        return MyntraSortMenu.onPageRequest(request);
+    }
+
+    /** Myntra: rewrites navigation route/URL to include remembered filters for a search. */
+    public static String myntraNavigateUrl(String url) {
+        return MyntraSortMenu.onNavigateUrl(url);
     }
 
     /** Myntra: rewrites a raw response body (React Native blob responses). */

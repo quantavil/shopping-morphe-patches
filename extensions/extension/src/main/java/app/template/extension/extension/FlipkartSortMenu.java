@@ -1,9 +1,17 @@
 package app.template.extension.extension;
 
+import android.app.Activity;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.lang.reflect.Field;
+import java.net.URLDecoder;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -135,6 +143,251 @@ final class FlipkartSortMenu {
     private static void retitle(JSONObject holder, String label) {
         JSONObject tracking = holder != null ? holder.optJSONObject("tracking") : null;
         ListingSorter.put(tracking, "contentTitle", label);
+    }
+
+    private static final long SYNC_DEBOUNCE_MS = 2500L;
+    private static volatile String sFiltersOpenKey;
+    private static volatile long sFiltersOpenAt;
+    private static volatile String sLastSyncKey;
+    private static volatile long sLastSyncAtMs;
+
+    static void onContentUri(android.net.Uri uri) {
+        if (uri == null) return;
+        String screenUrl = uri.getQueryParameter("screen_url");
+        if (screenUrl == null || screenUrl.isEmpty() || !isSearchOrBrowse(screenUrl)) return;
+        String key = searchKey(screenUrl);
+        if (key.isEmpty()) return;
+        String raw = extractFilterParams(screenUrl);
+        if (raw != null && !raw.isEmpty()) return;
+        if (isRecentFilters(key)) return;
+        String saved = FilterMemory.get("flipkart", key);
+        if (saved == null || saved.isEmpty()) return;
+        String baseUrl = toAbsoluteFlipkartUrl(stripFilterParams(screenUrl));
+        FilterMemory.setActive("flipkart", key, saved, baseUrl);
+        scheduleNativeUiSync(key, setFilterParams(baseUrl, saved));
+        SortByRatingsHelper.log("flipkart cache auto-applied filter for " + key + ": " + saved);
+    }
+
+    /**
+     * Intercepts React-MultiWidget repository {@code fetchPageData(pageUrl, forceFetch, ...)}
+     * so both cached and fresh {@code BrowseReactViewModelFragment} searches remember and
+     * auto-apply {@code p[]=facets.*} filters.
+     */
+    static String onReactPageUrl(String pageUrl, boolean forceFetch) {
+        if (pageUrl == null || pageUrl.isEmpty()) return pageUrl;
+        if (noteFiltersSheet(pageUrl)) return pageUrl;
+        String key = searchKey(pageUrl);
+        boolean clearAction = forceFetch && !key.isEmpty() && key.equals(FilterMemory.activeSearchKey());
+        return processSearchUri(pageUrl, clearAction, false, true);
+    }
+
+    /**
+     * Intercepts MAPI page requests ({@code com.flipkart.rome.datatypes.request.page.v4.m})
+     * to remember applied {@code p[]=facets.*} filters per search query and auto-apply them
+     * on fresh searches.
+     */
+    static void onPageRequest(Object pageRequest) {
+        if (pageRequest == null) return;
+        try {
+            Field aField = pageRequest.getClass().getField("a");
+            Object aVal = aField.get(pageRequest);
+            if (!(aVal instanceof String)) return;
+            String uri = (String) aVal;
+            if (noteFiltersSheet(uri)) return;
+            String updated = processSearchUri(
+                uri,
+                isExistingPageRefresh(pageRequest),
+                isPagination(pageRequest, uri),
+                true);
+            if (!uri.equals(updated)) {
+                aField.set(pageRequest, updated);
+            }
+        } catch (Throwable t) {
+            SortByRatingsHelper.log("flipkart filter memory failed: " + t);
+        }
+    }
+
+    private static boolean noteFiltersSheet(String uri) {
+        if (!uri.startsWith("/filters") && !uri.contains("/filters?")) return false;
+        String k = searchKey(uri);
+        if (!k.isEmpty()) {
+            sFiltersOpenKey = k;
+            sFiltersOpenAt = SystemClock.elapsedRealtime();
+        }
+        return true;
+    }
+
+    private static boolean isRecentFilters(String key) {
+        return key.equals(sFiltersOpenKey)
+            && SystemClock.elapsedRealtime() - sFiltersOpenAt < 60_000L;
+    }
+
+    private static String processSearchUri(String uri, boolean clearAction,
+                                           boolean pagination, boolean syncUi) {
+        if (!isSearchOrBrowse(uri)) return uri;
+        String key = searchKey(uri);
+        if (key.isEmpty()) return uri;
+
+        String baseUrl = toAbsoluteFlipkartUrl(stripFilterParams(uri));
+        String raw = extractFilterParams(uri);
+        if (raw != null && !raw.isEmpty()) {
+            FilterMemory.setActive("flipkart", key, raw, baseUrl);
+            FilterMemory.put("flipkart", key, raw);
+            sFiltersOpenKey = null;
+            return uri;
+        }
+
+        if (isRecentFilters(key) || clearAction) {
+            FilterMemory.remove("flipkart", key);
+            sFiltersOpenKey = null;
+            return uri;
+        }
+
+        String saved = FilterMemory.get("flipkart", key);
+        if (saved == null || saved.isEmpty()) {
+            FilterMemory.clearActive();
+            return uri;
+        }
+
+        String injected = setFilterParams(uri, saved);
+        FilterMemory.setActive("flipkart", key, saved, baseUrl);
+        if (syncUi && !pagination) {
+            scheduleNativeUiSync(key, toAbsoluteFlipkartUrl(injected));
+        }
+        SortByRatingsHelper.log("flipkart auto-applied filter for " + key + ": " + saved);
+        return injected;
+    }
+
+    private static String toAbsoluteFlipkartUrl(String uri) {
+        if (uri.startsWith("https://")) return uri;
+        if (uri.startsWith("http://")) return "https://" + uri.substring("http://".length());
+        return "https://www.flipkart.com" + uri;
+    }
+
+    private static boolean isSearchOrBrowse(String uri) {
+        if (uri == null) return false;
+        int q = uri.indexOf('?');
+        if (q < 0) return false;
+        if (uri.contains("/searchsuggestion") || uri.contains("/p/")) return false;
+        return uri.contains("/search?") || uri.contains("q=") || uri.contains("sid=");
+    }
+
+    static String searchKey(String uri) {
+        if (uri == null) return "";
+        String q = extractQueryParam(uri, "q");
+        if (q != null && !q.isEmpty()) {
+            return normalizeKey(q);
+        }
+        String sid = extractQueryParam(uri, "sid");
+        if (sid != null && !sid.isEmpty() && !"search.flipkart.com".equals(sid)) {
+            return "sid:" + normalizeKey(sid);
+        }
+        return "";
+    }
+
+    private static String normalizeKey(String raw) {
+        try {
+            raw = URLDecoder.decode(raw, "UTF-8");
+        } catch (Exception ignored) {
+        }
+        return raw.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+    }
+
+    private static String extractQueryParam(String uri, String name) {
+        int q = uri.indexOf('?');
+        if (q < 0) return null;
+        String query = uri.substring(q + 1);
+        for (String param : query.split("&")) {
+            int eq = param.indexOf('=');
+            if (eq > 0 && name.equals(param.substring(0, eq))) {
+                return param.substring(eq + 1);
+            }
+        }
+        return null;
+    }
+
+    static String extractFilterParams(String uri) {
+        if (uri == null) return null;
+        int q = uri.indexOf('?');
+        if (q < 0) return null;
+        StringBuilder sb = new StringBuilder();
+        for (String param : uri.substring(q + 1).split("&")) {
+            String normalized = normalizeFacetParam(param);
+            if (normalized == null) continue;
+            if (sb.length() > 0) sb.append('&');
+            sb.append(normalized);
+        }
+        return sb.length() > 0 ? sb.toString() : null;
+    }
+
+    private static String normalizeFacetParam(String param) {
+        if (param == null || param.isEmpty()) return null;
+        if (param.startsWith("p[]=facets.")) return param;
+        if (param.startsWith("p%5B%5D=facets.")) {
+            return "p[]=" + param.substring("p%5B%5D=".length());
+        }
+        return null;
+    }
+
+    static String stripFilterParams(String uri) {
+        if (uri == null) return "";
+        int q = uri.indexOf('?');
+        if (q < 0) return uri;
+        String base = uri.substring(0, q);
+        StringBuilder sb = new StringBuilder();
+        for (String param : uri.substring(q + 1).split("&")) {
+            if (param.isEmpty() || normalizeFacetParam(param) != null) continue;
+            if (sb.length() > 0) sb.append('&');
+            sb.append(param);
+        }
+        return sb.length() > 0 ? base + "?" + sb : base;
+    }
+
+    static String setFilterParams(String url, String rawFilters) {
+        String clean = stripFilterParams(url);
+        if (rawFilters == null || rawFilters.isEmpty()) return clean;
+        return clean + (clean.indexOf('?') >= 0 ? "&" : "?") + rawFilters;
+    }
+
+    private static boolean isExistingPageRefresh(Object pageRequest) {
+        try {
+            Object l = pageRequest.getClass().getField("b").get(pageRequest);
+            if (l == null) return false;
+            Object hash = l.getClass().getField("a").get(l);
+            return hash instanceof String && !((String) hash).isEmpty();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static boolean isPagination(Object pageRequest, String uri) {
+        try {
+            Object l = pageRequest.getClass().getField("b").get(pageRequest);
+            if (l != null) {
+                Object pageNum = l.getClass().getField("h").get(l);
+                if (pageNum instanceof Integer && ((Integer) pageNum) > 1) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        String p = extractQueryParam(uri, "page");
+        return p != null && !p.isEmpty() && !"1".equals(p);
+    }
+
+    private static void scheduleNativeUiSync(final String searchKey, final String targetUrl) {
+        long now = SystemClock.elapsedRealtime();
+        if (searchKey.equals(sLastSyncKey) && now - sLastSyncAtMs < SYNC_DEBOUNCE_MS) {
+            return;
+        }
+        sLastSyncKey = searchKey;
+        sLastSyncAtMs = now;
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override public void run() {
+                Activity a = SortOverlay.resumedActivity();
+                if (a != null) {
+                    ListingReturn.launchPackageUrl(a, targetUrl);
+                }
+            }
+        }, 120L);
     }
 
     /**

@@ -263,7 +263,7 @@ val installAlongsidePatch = patch(
     description = "Installs the patched app under its own package name and app name, " +
         "so the original app stays installed. Push notifications and some " +
         "sign-in options may not work in the separate copy. Disable it to replace the original app instead.",
-    default = true,
+    default = false,
 ) {
     compatibleWith(
         AMAZON_IN_COMPATIBILITY,
