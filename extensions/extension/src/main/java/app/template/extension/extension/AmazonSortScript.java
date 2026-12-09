@@ -662,6 +662,10 @@ final class AmazonSortScript {
     f._trend = trendSvg('#067D62', 24);
     f._trend.style.display = 'none';
     f.appendChild(f._trend);
+    var dot = el('div', 'position:absolute;top:5px;right:5px;width:8.5px;height:8.5px;border-radius:50%;'
+      + 'border:2px solid transparent;box-sizing:content-box;display:none;pointer-events:none');
+    f.appendChild(dot);
+    f._dot = dot;
     attachDrag(f);
 
     var m = el('div', 'position:fixed;z-index:2147483646;display:none;width:208px;max-width:calc(100vw - 16px);'
@@ -777,6 +781,9 @@ final class AmazonSortScript {
     paintCompact(r.four, c, state.four, state.four ? String(low) : null);
     paintCompact(r.ads, c, state.ads, state.ads ? String(hidden) : null);
     var filterCount = ui.product ? 0 : amazonRhFacets().length;
+    f._dot.style.display = filterCount > 0 ? 'block' : 'none';
+    f._dot.style.background = c.accent;
+    f._dot.style.borderColor = c.surface;
     r.filters.root.style.display = filterCount > 0 ? 'flex' : 'none';
     if (filterCount > 0) paintCompact(r.filters, c, true, String(filterCount));
     r.div.style.background = c.stroke;
