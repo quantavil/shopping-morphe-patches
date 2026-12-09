@@ -107,6 +107,64 @@ final class MorpheToolsBridge {
         }
     }
 
+    /** The remembered-filters URL for a fresh search page, or null (asked synchronously at install). */
+    @JavascriptInterface
+    public String amazonSavedUrl(String href) {
+        try {
+            return AmazonFilters.savedUrlFor(href);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** In-page href/filter report from the page script; applies the fallback redirect when asked. */
+    @JavascriptInterface
+    public void amazonPageState(final String href, final String labelsJson, final boolean initial) {
+        final String redirect;
+        try {
+            redirect = AmazonFilters.handlePageState(href, labelsJson, initial);
+        } catch (Throwable ignored) {
+            return;
+        }
+        if (redirect != null) {
+            webView.post(new Runnable() {
+                @Override public void run() {
+                    // The page may already be navigating to the same filters via location.replace.
+                    AmazonFilters.Parsed current = AmazonFilters.parse(webView.getUrl());
+                    AmazonFilters.Parsed target = AmazonFilters.parse(redirect);
+                    if (current != null && target != null && target.key.equals(current.key)
+                            && target.raw != null && target.raw.equals(current.raw)) return;
+                    webView.loadUrl(redirect);
+                }
+            });
+        }
+    }
+
+    /** Labels-only report (no page-state change): merges learned facet-value names. */
+    @JavascriptInterface
+    public void amazonLabels(String labelsJson) {
+        try {
+            AmazonFilters.noteLabels(labelsJson);
+        } catch (Throwable ignored) {}
+    }
+
+    @JavascriptInterface
+    public void openFilters() {
+        webView.post(new Runnable() {
+            @Override public void run() {
+                Activity a = activityOf(webView.getContext());
+                if (a == null) return;
+                FilterPanel.show(a, new Runnable() {
+                    @Override public void run() {
+                        webView.evaluateJavascript(
+                            "window.__morpheSort&&window.__morpheSort.refresh&&window.__morpheSort.refresh()",
+                            null);
+                    }
+                });
+            }
+        });
+    }
+
     @JavascriptInterface
     public int getVisibleHeightDp() {
         Activity act = activityOf(webView.getContext());

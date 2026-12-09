@@ -66,6 +66,114 @@ final class AmazonSortScript {
     } catch (e) { return 'off'; }
   }
   function saveMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) {} }
+  // Remembered search filters: Amazon pushStates the applied rh= on every
+  // filter tap and drops it on Clear, so href changes are the capture point.
+  // A fresh search document first asks the bridge for the remembered URL and
+  // replaces itself with it; later href changes are reported so Java can
+  // remember or forget accordingly.
+  var amazonFilter = { href: null, labelsSig: '', initialDone: false, autoApplied: false, ticks: 0, labelsDone: false };
+
+  function amazonRhFacets() {
+    var facets = [], rh = '';
+    try { rh = new URL(location.href).searchParams.get('rh') || ''; } catch (e) { return facets; }
+    rh.split(',').forEach(function (t) {
+      var c = t.indexOf(':');
+      if (c <= 0 || t.indexOf('i:') === 0 || t.indexOf('k:') === 0) return;
+      var f = t.slice(0, c);
+      if (facets.indexOf(f) < 0) facets.push(f);
+    });
+    return facets;
+  }
+
+  function amazonRealTokens(rh) {
+    return String(rh || '').split(',').filter(function (t) {
+      return t.indexOf(':') > 0 && t.indexOf('i:') !== 0 && t.indexOf('k:') !== 0;
+    });
+  }
+
+  // Display names for facet values from the page's own filter links
+  // (ribbons/dropdowns carry one rh token each with the value as its text).
+  function collectAmazonLabels() {
+    var labels = {};
+    try {
+      var currentRh = '';
+      try { currentRh = new URL(location.href).searchParams.get('rh') || ''; } catch (e) {}
+      var current = amazonRealTokens(currentRh);
+      var anchors = document.querySelectorAll('a[href*="rh="]');
+      for (var i = 0; i < anchors.length; i++) {
+        var a = anchors[i], href = a.getAttribute('href') || '', m = /[?&]rh=([^&]*)/.exec(href);
+        if (!m) continue;
+        // Sort/quick ribbons preserve the applied rh instead of carrying their
+        // own token; learning from them would name a value after the ribbon.
+        // Our own injected sort links (and Amazon's sort menu) do the same.
+        if (/[?&]s=/.test(href)) continue;
+        if (a.id && a.id.indexOf('sort/') === 0) continue;
+        if (a.getAttribute('data-morphe-sort-bound')) continue;
+        var rh = m[1];
+        try { rh = decodeURIComponent(rh); } catch (e) {}
+        try { rh = decodeURIComponent(rh); } catch (e) {}
+        var tokens = amazonRealTokens(rh);
+        if (tokens.length !== 1 || current.indexOf(tokens[0]) >= 0) continue;
+        var label = String(a.textContent || a.getAttribute('aria-label') || '')
+          .replace(/[\\s ]+/g, ' ').trim();
+        if (!label || label.length > 40 || label === '& Up') continue;
+        if (!labels[tokens[0]]) labels[tokens[0]] = label;
+      }
+    } catch (e) {}
+    return labels;
+  }
+
+  function reportAmazonFilters(initial) {
+    try {
+      if (!window.MorpheTools || !window.MorpheTools.amazonPageState) return false;
+      var sig = JSON.stringify(collectAmazonLabels());
+      if (!initial && location.href === amazonFilter.href && sig === amazonFilter.labelsSig) return true;
+      amazonFilter.href = location.href;
+      amazonFilter.labelsSig = sig;
+      window.MorpheTools.amazonPageState(location.href, sig, !!initial);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function tryAutoApplyAmazonFilters() {
+    try {
+      if (amazonFilter.autoApplied) return;
+      amazonFilter.autoApplied = true;
+      if (!window.MorpheTools || !window.MorpheTools.amazonSavedUrl) return;
+      if (amazonRhFacets().length > 0) return;
+      var target = window.MorpheTools.amazonSavedUrl(location.href);
+      if (target && target !== location.href) location.replace(target);
+    } catch (e) {}
+  }
+
+  setInterval(function () {
+    amazonFilter.ticks++;
+    // The filter links render after the first report; learn their names once
+    // the page has settled (labels only, no page-state change).
+    if (!amazonFilter.labelsDone && amazonFilter.ticks >= 5) {
+      try {
+        if (window.MorpheTools && window.MorpheTools.amazonLabels) {
+          window.MorpheTools.amazonLabels(JSON.stringify(collectAmazonLabels()));
+          amazonFilter.labelsDone = true;
+        }
+      } catch (e) {}
+    }
+    if (!amazonFilter.initialDone) {
+      if (reportAmazonFilters(true)) amazonFilter.initialDone = true;
+      return;
+    }
+    if (location.href === amazonFilter.href) return;
+    if (reportAmazonFilters(false)) schedule();
+  }, 600);
+
+  // Returning from a product page restores this document from the back/forward
+  // cache with the same href we last reported, while the product document
+  // cleared the native state — report again so Java re-captures this page.
+  window.addEventListener('pageshow', function () {
+    if (reportAmazonFilters(true)) amazonFilter.initialDone = true;
+    schedule();
+  });
+
   var state = { mode: loadMode(), four: pref(FOUR_KEY), ads: pref(ADS_KEY) };
   var panel = { mode: state.mode === 'rating' ? 'rating' : 'count', four: state.four, top: true, loadingMore: false, lastPage: 0 };
   var lastQuery = null;
@@ -589,6 +697,12 @@ final class AmazonSortScript {
       refresh();
     });
     adsRow.root.style.marginTop = '2px';
+    var filtersRow = compactRow(m, 'Filters', function () {
+      closeMenu();
+      if (window.MorpheTools && window.MorpheTools.openFilters) window.MorpheTools.openFilters();
+      else toast('Filters are not available on this page.');
+    });
+    filtersRow.root.style.marginTop = '2px';
     var div = el('div', 'height:1px;margin:4px 4px');
     m.appendChild(div);
 
@@ -623,7 +737,7 @@ final class AmazonSortScript {
       else togglePanel(true);
     });
     m.appendChild(askAiBtn);
-    ui.rows = { headTitle: menuTitle, gear: gearBtn, four: fourRow, ads: adsRow, div: div, ranked: rankedBox, saved: savedBox, askAi: askAiBtn };
+    ui.rows = { headTitle: menuTitle, gear: gearBtn, four: fourRow, ads: adsRow, filters: filtersRow, div: div, ranked: rankedBox, saved: savedBox, askAi: askAiBtn };
     document.documentElement.appendChild(f);
     document.documentElement.appendChild(m);
     if (!document.__morpheMenuOut) {
@@ -658,6 +772,9 @@ final class AmazonSortScript {
     r.gear.style.color = c.subtle;
     paintCompact(r.four, c, state.four, state.four ? String(low) : null);
     paintCompact(r.ads, c, state.ads, state.ads ? String(hidden) : null);
+    var filterCount = ui.product ? 0 : amazonRhFacets().length;
+    r.filters.root.style.display = filterCount > 0 ? 'flex' : 'none';
+    if (filterCount > 0) paintCompact(r.filters, c, true, String(filterCount));
     r.div.style.background = c.stroke;
     [r.ranked, r.saved].forEach(function (b) {
       b.root.style.background = c.chip;
@@ -1445,6 +1562,7 @@ final class AmazonSortScript {
   function refresh() {
     timer = null;
     checkQuery();
+    tryAutoApplyAmazonFilters();
     injectSortLinks();
     var cards = findCards();
     cards.forEach(remember);

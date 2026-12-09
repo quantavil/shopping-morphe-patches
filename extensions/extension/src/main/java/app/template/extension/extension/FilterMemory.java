@@ -63,6 +63,11 @@ final class FilterMemory {
     private static final Map<String, String> sMeeshoValueNames = new LinkedHashMap<>();
     private static boolean sMeeshoLabelsLoaded;
 
+    // Amazon display names learned from filter anchors on the results page
+    // ("facet:value" -> label); persisted like the Meesho names above.
+    private static final Map<String, String> sAmazonLabels = new LinkedHashMap<>();
+    private static boolean sAmazonLabelsLoaded;
+
     private static volatile String sActiveApp;
     private static volatile String sActiveKey;
     private static volatile String sActiveRaw;
@@ -152,6 +157,10 @@ final class FilterMemory {
             sActiveItems = Collections.unmodifiableList(parseMeeshoItems(raw));
             return;
         }
+        if ("amazon".equals(sActiveApp)) {
+            sActiveItems = Collections.unmodifiableList(parseAmazonItems(raw));
+            return;
+        }
         List<FilterValue> single = Collections.singletonList(new FilterValue(raw, raw, null));
         sActiveItems = Collections.singletonList(new FilterItem(raw, "Filter", raw, single));
     }
@@ -231,6 +240,10 @@ final class FilterMemory {
             }
             if (joined.length() == 0) remove(sActiveApp, sActiveKey);
             else put(sActiveApp, sActiveKey, joined.toString());
+        } else if ("amazon".equals(sActiveApp)) {
+            String rebuilt = rebuildAmazonRaw(items, index, -1);
+            if (rebuilt == null || rebuilt.isEmpty()) remove(sActiveApp, sActiveKey);
+            else put(sActiveApp, sActiveKey, rebuilt);
         } else {
             remove(sActiveApp, sActiveKey);
         }
@@ -271,6 +284,12 @@ final class FilterMemory {
             }
             if (joined.length() == 0) remove(sActiveApp, sActiveKey);
             else put(sActiveApp, sActiveKey, joined.toString());
+            return;
+        }
+        if ("amazon".equals(sActiveApp)) {
+            String rebuilt = rebuildAmazonRaw(items, itemIndex, valueIndex);
+            if (rebuilt == null || rebuilt.isEmpty()) remove(sActiveApp, sActiveKey);
+            else put(sActiveApp, sActiveKey, rebuilt);
             return;
         }
         if (!"myntra".equals(sActiveApp)) {
@@ -624,10 +643,159 @@ final class FilterMemory {
         }
     }
 
+    /**
+     * Amazon remembered selections are the decoded {@code rh} value:
+     * comma-joined {@code facet:value} tokens, values of one facet joined
+     * with {@code |} (e.g. {@code p_72:1318476031,p_n_size_two_browse-vebin:1975317031|1975332031}).
+     */
+    static List<FilterItem> parseAmazonItems(String raw) {
+        if (raw == null || raw.isEmpty()) return Collections.emptyList();
+        ensureAmazonLabelsLoaded();
+        Map<String, List<FilterValue>> grouped = new LinkedHashMap<>();
+        Map<String, String> categories = new LinkedHashMap<>();
+        for (String token : raw.split(",")) {
+            String t = token.trim();
+            int colon = t.indexOf(':');
+            if (colon <= 0) continue;
+            String facet = t.substring(0, colon).trim();
+            String valuesPart = t.substring(colon + 1).trim();
+            if (facet.isEmpty() || valuesPart.isEmpty()) continue;
+            List<FilterValue> list = grouped.get(facet);
+            if (list == null) {
+                list = new ArrayList<>();
+                grouped.put(facet, list);
+                categories.put(facet, amazonCategory(facet));
+            }
+            for (String v : valuesPart.split("\\|")) {
+                String value = v.trim();
+                if (!value.isEmpty()) list.add(new FilterValue(value, amazonValueLabel(facet, value), null));
+            }
+        }
+        List<FilterItem> out = new ArrayList<>(grouped.size());
+        for (Map.Entry<String, List<FilterValue>> e : grouped.entrySet()) {
+            if (e.getValue().isEmpty()) continue;
+            String cat = categories.get(e.getKey());
+            List<FilterValue> vals = Collections.unmodifiableList(e.getValue());
+            StringBuilder summary = new StringBuilder();
+            for (FilterValue fv : vals) {
+                if (summary.length() > 0) summary.append(", ");
+                summary.append(fv.label);
+            }
+            out.add(new FilterItem(e.getKey(), cat, cat + ": " + summary, vals));
+        }
+        return out;
+    }
+
+    private static String rebuildAmazonRaw(List<FilterItem> items, int skipItem, int skipValueOfItem) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i == skipItem && skipValueOfItem < 0) continue;
+            FilterItem item = items.get(i);
+            StringBuilder vals = new StringBuilder();
+            for (int j = 0; j < item.values.size(); j++) {
+                if (i == skipItem && j == skipValueOfItem) continue;
+                if (vals.length() > 0) vals.append('|');
+                vals.append(item.values.get(j).rawValue);
+            }
+            if (vals.length() == 0) continue;
+            if (sb.length() > 0) sb.append(',');
+            sb.append(item.rawToken).append(':').append(vals);
+        }
+        return sb.toString();
+    }
+
+    private static String amazonCategory(String facet) {
+        if ("p_72".equals(facet)) return "Customer Reviews";
+        if ("p_36".equals(facet)) return "Price";
+        if ("p_n_g-101015233022111".equals(facet)) return "Gender";
+        if ("p_n_size_two_browse-vebin".equals(facet)) return "Colour";
+        if ("p_n_deal_type".equals(facet)) return "Deals";
+        return "Filter";
+    }
+
+    private static String amazonValueLabel(String facet, String value) {
+        if ("p_72".equals(facet) && "1318476031".equals(value)) return "4★ & Up";
+        if ("p_36".equals(facet)) {
+            String price = prettifyAmazonPrice(value);
+            if (price != null) return price;
+        }
+        String learned = sAmazonLabels.get(facet + ":" + value);
+        if (learned != null && !learned.isEmpty() && !"& Up".equals(learned)) return learned;
+        return value;
+    }
+
+    /** Amazon price facet values are paise ranges: {@code -40000}, {@code 40000-60000}, {@code 100000-}. */
+    private static String prettifyAmazonPrice(String value) {
+        try {
+            if (value.startsWith("-")) {
+                return "Under ₹" + formatIndian(Long.parseLong(value.substring(1)) / 100);
+            }
+            int dash = value.indexOf('-');
+            if (dash < 0) return "₹" + formatIndian(Long.parseLong(value) / 100);
+            long lo = Long.parseLong(value.substring(0, dash)) / 100;
+            if (dash == value.length() - 1) return "Over ₹" + formatIndian(lo);
+            long hi = Long.parseLong(value.substring(dash + 1)) / 100;
+            return "₹" + formatIndian(lo) + " – ₹" + formatIndian(hi);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static String formatIndian(long n) {
+        String s = String.valueOf(Math.abs(n));
+        if (s.length() <= 3) return s;
+        String head = s.substring(0, s.length() - 3);
+        String tail = s.substring(s.length() - 3);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < head.length(); i++) {
+            if (i > 0 && (head.length() - i) % 2 == 0) sb.append(',');
+            sb.append(head.charAt(i));
+        }
+        return sb.append(',').append(tail).toString();
+    }
+
+    static synchronized void noteAmazonLabels(Map<String, String> labels) {
+        ensureAmazonLabelsLoadedLocked();
+        boolean changed = false;
+        if (labels != null) {
+            for (Map.Entry<String, String> e : labels.entrySet()) {
+                if (e.getKey() == null || e.getValue() == null || e.getValue().isEmpty()) continue;
+                if (!e.getValue().equals(sAmazonLabels.get(e.getKey()))) {
+                    sAmazonLabels.put(e.getKey(), e.getValue());
+                    changed = true;
+                }
+            }
+        }
+        if (!changed) return;
+        if (!sTestMode) {
+            SharedPreferences p = prefs();
+            if (p != null) {
+                p.edit().putString("amazon:filterLabels", encodeNameMap(sAmazonLabels)).apply();
+            }
+        }
+        if ("amazon".equals(sActiveApp)) rebuildActiveItems();
+    }
+
+    private static void ensureAmazonLabelsLoaded() {
+        synchronized (FilterMemory.class) {
+            ensureAmazonLabelsLoadedLocked();
+        }
+    }
+
+    private static void ensureAmazonLabelsLoadedLocked() {
+        if (sAmazonLabelsLoaded) return;
+        sAmazonLabelsLoaded = true;
+        if (sTestMode) return;
+        SharedPreferences p = prefs();
+        if (p == null) return;
+        decodeNameMap(p.getString("amazon:filterLabels", null), sAmazonLabels);
+    }
+
     static String buildReloadUrl(String baseUrl, String app, String raw) {
         if (baseUrl == null || baseUrl.isEmpty()) return baseUrl;
         if ("myntra".equals(app)) return MyntraSortMenu.setQueryParam(baseUrl, "f", raw);
         if ("flipkart".equals(app)) return FlipkartSortMenu.setFilterParams(baseUrl, raw);
+        if ("amazon".equals(app)) return AmazonFilters.buildUrl(baseUrl, raw);
         return baseUrl;
     }
 
@@ -646,6 +814,8 @@ final class FilterMemory {
         sMeeshoLabelNames.clear();
         sMeeshoValueNames.clear();
         sMeeshoLabelsLoaded = true;
+        sAmazonLabels.clear();
+        sAmazonLabelsLoaded = true;
         clearActive();
     }
 

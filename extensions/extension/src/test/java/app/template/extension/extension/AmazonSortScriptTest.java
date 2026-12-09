@@ -93,6 +93,19 @@ public class AmazonSortScriptTest {
     }
 
     @Test
+    public void rememberedFiltersAutoApplyAndReportHrefChanges() {
+        assertTrue(JS.contains("window.MorpheTools.amazonSavedUrl(location.href)"));
+        assertTrue(JS.contains("location.replace(target)"));
+        assertTrue(JS.contains("window.MorpheTools.amazonPageState(location.href, sig, !!initial)"));
+        assertTrue(JS.contains("function collectAmazonLabels()"));
+        assertTrue(JS.contains("window.MorpheTools.amazonLabels(JSON.stringify(collectAmazonLabels()))"));
+        assertTrue(JS.contains("compactRow(m, 'Filters'"));
+        assertTrue(JS.contains("window.MorpheTools.openFilters()"));
+        assertTrue(JS.contains("amazonRhFacets().length"));
+        assertFalse(JS.contains("diagLog"));
+    }
+
+    @Test
     public void aProductPageTurnsTheButtonIntoAPriceHistoryTrendLine() {
         // product path regex, single-backslashed as the WebView sees it
         assertTrue(JS.contains("/\\/(?:dp|gp\\/product)\\/([A-Z0-9]{10})(?:[\\/?]|$)/i"));
