@@ -699,6 +699,10 @@ final class AmazonSortScript {
     adsRow.root.style.marginTop = '2px';
     var filtersRow = compactRow(m, 'Filters', function () {
       closeMenu();
+      // Re-sync native active state if returning from a PDP fragment cleared it without firing pageshow.
+      if (amazonRhFacets().length > 0 && window.MorpheTools && window.MorpheTools.amazonPageState) {
+        window.MorpheTools.amazonPageState(location.href, JSON.stringify(collectAmazonLabels()), false);
+      }
       if (window.MorpheTools && window.MorpheTools.openFilters) window.MorpheTools.openFilters();
       else toast('Filters are not available on this page.');
     });
